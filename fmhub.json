@@ -6,5 +6,7 @@
   ],
   "image": "docs/card.png",
   "color": "#E6FF00",
-  "sounds": "none"
+  "sounds": "none",
+  "play": "https://kiframe.github.io/kiframe-fm1/emu/",
+  "cheat": "https://kiframe.github.io/kiframe-fm1/manual/"
 }
