@@ -1,8 +1,10 @@
 # KIFRAME
 
 A pocket groovebox for the M-VAVE FM-1. Sixteen sounds, six drum pieces, three note tracks, a step sequencer with
-accents, ratchets and chance, eight patterns, an arpeggiator, one-key chords, effects and eight songs. Press HOME twice
-and a band of pixel animals plays along: each one jumps when its track sounds.
+accents, ratchets and chance, eight patterns, an arpeggiator, one-key chords, effects and eight songs to start from,
+Jingle Bells among them. Four styles, AMBIENT, ACID, TECHNO and HOUSE, set the sounds and make RANDOM invent patterns of
+that style. Press HOME twice and a band of pixel animals plays along; once more, and every track draws its own visuals
+on the whole screen.
 
 ![The band: nine pixel animals under the sound's wave, each with its instrument](manual/img/band.png "The band")
 

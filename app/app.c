@@ -3,7 +3,7 @@
  *   SELECT elige la pista · PRESET su sonido (o su kit) · ALGO el BPM · K1..K4 lo que dice la pantalla
  *   HOME  tocar            SEQ  los 16 pasos, en las 16 teclas blancas      EDIT  fuerza, repeticiones y probabilidad
  *   FX ENV LFO ARP GLO     una página cada uno; con otro toque, la segunda  SEL   el mezclador
- *   HOME otra vez         la banda: cada pista, su animalito       SAVE  las canciones: SELECT elige, PLAY abre, SAVE guarda
+ *   HOME otra vez         la banda; otra más, los visuales           SAVE  las canciones: SELECT elige, PLAY abre, SAVE guarda
  *   PLAY · REC (con PLAY andando, lo que tocás queda en la pista) · OCT- / OCT+ */
 #include <stddef.h>
 #include "motor.h"
@@ -14,7 +14,7 @@ static const uint8_t BLANCAS[16] = PLAT_WHITE_KEYS, NEGRAS[11] = PLAT_BLACK_KEYS
 enum { PG_HOME, PG_SEQ, PG_FX, PG_ENV, PG_LFO, PG_ARP, PG_SEL, PG_EDIT, PG_GLO, PG_SONG, N_PG };
 #define N_CANCIONES 8
 #define NINGUNA 255
-#define LUGARES (N_CANCIONES + N_DEMOS + 1)     /* las 8 tuyas, las de fábrica y la nueva */
+#define LUGARES (N_CANCIONES + N_DEMOS + 1)     /* las 8 tuyas, las de fábrica y la nueva (esa, con SELECT: no le queda tecla) */
 
 static struct {
     uint32_t teclas, botones;
@@ -26,7 +26,7 @@ static struct {
     uint32_t aviso_hasta, tocada[4], saludo, movido;
     uint8_t cab, med, sec, per;                 /* qué parte hay que volver a dibujar */
     uint8_t hay_copia, hay_antes;
-    uint8_t banda;                              /* HOME: 0 la onda, 1 los animalitos */
+    uint8_t banda;                              /* HOME: 0 la onda, 1 los animalitos, 2 los visuales */
     uint8_t cancion, cursor, bpm_de[N_CANCIONES];       /* la que suena (desde 8, de fábrica o nueva); dónde está SELECT; BPM, 0 = libre */
     uint8_t dudosa; uint32_t duda;              /* lo que pide un segundo toque, y hasta cuándo */
 } ui;
@@ -113,8 +113,10 @@ static const char *const T_ESC[] = {"CHRO", "MAJ", "MIN", "PENT", "BLUE", "DORI"
 static const char *const T_RAIZ[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const T_FUERZA[] = {"OFF", "LOW", "MID", "HIGH"}, *const T_REP[] = {"X1", "X2", "X3", "X4"};
 static const char *const T_PROB[] = {"100%", "75%", "50%", "25%"};
+static const char *const T_ESTILO[N_ESTILOS] = {"FREE", "AMBI", "ACID", "TECH", "HOUS"};      /* (entera, en el aviso) */
 
-/* G: de todo el tema · N: de la pista de notas · D: de la pieza de batería · E: del paso (bits) · A: la altura del paso · M: mudo */
+/* G: de todo el tema · N: de la pista de notas · D: de la pieza de batería · E: del paso (bits) · A: la altura del paso · M: mudo
+ * S: STYLE (queda al final del tema, lejos para un desplazamiento de un byte) */
 typedef struct { const char *nombre; char donde; uint8_t lugar, max; const char *const *lista; } perilla_t;
 #define G(n, c, m, l) {n, 'G', (uint8_t)offsetof(tema_t, c), m, l}
 #define N(n, c, m, l) {n, 'N', (uint8_t)offsetof(notas_t, c), m, l}
@@ -131,7 +133,7 @@ static const perilla_t K_ARP[2][4] = {{N("ARP", arp, N_ARP - 1, T_ARP), N("RATE"
 static const perilla_t K_MEZCLA[2][4] = {{D("VOL", vol, 100, 0), D("PAN", pan, 100, 0), D("VERB", rev, 100, 0), {"MUTE", 'M', 0, 1, T_SI}},
                                          {N("VOL", vol, 100, 0), N("PAN", pan, 100, 0), N("VERB", rev, 100, 0), {"MUTE", 'M', 0, 1, T_SI}}};
 static const perilla_t K_EDIT[4] = {{"HIT", 'E', 0, 3, T_FUERZA}, {"RPT", 'E', 2, 3, T_REP}, {"PROB", 'E', 4, 3, T_PROB}, {"NOTE", 'A', 0, 127, 0}};
-static const perilla_t K_GLO[4] = {G("SCAL", escala, N_ESCALAS - 1, T_ESC), G("KEY", raiz, 11, T_RAIZ), G("SWNG", swing, 100, 0), G("PUMP", pump, 100, 0)};
+static const perilla_t K_GLO[4] = {G("SCAL", escala, N_ESCALAS - 1, T_ESC), G("KEY", raiz, 11, T_RAIZ), G("SWNG", swing, 100, 0), {"STYL", 'S', 0, N_ESTILOS - 1, T_ESTILO}};    /* (PUMP sigue en FX) */
 
 static const perilla_t *perillas(void)
 {
@@ -155,6 +157,7 @@ static int leer(const perilla_t *k)
     case 'D': return ((uint8_t *)&tema.gp[ui.pista < N_GOLPES ? ui.pista : 0])[k->lugar];
     case 'E': return *atributo() >> k->lugar & 3;
     case 'M': return tema.mudas >> ui.pista & 1;
+    case 'S': return tema.estilo < N_ESTILOS ? tema.estilo : 0;
     default: return es_nota() ? tema.pat[tema.patron].n[ui.np][ui.paso] : -1;
     }
 }
@@ -169,6 +172,15 @@ static void mover(const perilla_t *k, int32_t e)
     case 'D': ((uint8_t *)&tema.gp[ui.pista])[k->lugar] = (uint8_t)nuevo; break;
     case 'E': *atributo() = (uint8_t)((*atributo() & ~(3 << k->lugar)) | nuevo << k->lugar); break;
     case 'M': silenciar(ui.pista); break;
+    case 'S': {                                 /* cambia sonidos, BPM y efectos: se ve en el aviso y en la cabecera */
+        char b[12]; int i;
+        poner_estilo(nuevo);
+        numero(tema.bpm, b); for (i = 0; b[i]; i++) {}
+        copiar(b + i, " BPM", 8);
+        app_say(NOMBRE_ESTILO[nuevo], nuevo ? b : "");
+        todo();
+        break;
+    }
     default:
         nuevo = clamp(nuevo, 24, 108);
         if (tema.escala) { int d = e > 0 ? 1 : -1, q = nuevo; while (en_escala(q) != q && q > 24 && q < 108) q += d; nuevo = q; }
@@ -340,8 +352,8 @@ static void boton(uint32_t b)
         if (estado.sonando) ui.rec = 0;
         break;
     case B_REC: ui.rec ^= 1u; app_say(ui.rec ? "REC ON" : "REC OFF", ""); break;
-    case B_HOME:                                /* otro toque: de la onda a la banda, y al revés */
-        if (ui.pg == PG_HOME) ui.banda ^= 1u;
+    case B_HOME:                                /* otro toque: de la onda a la banda, a los visuales, y de vuelta */
+        if (ui.pg == PG_HOME) ui.banda = (uint8_t)((ui.banda + 1u) % 3u);
         else soltar_todo();
         ui.pg = PG_HOME; ui.sub = 0; todo(); break;
     case B_SEQ: ir_a(PG_SEQ, 0); break;
@@ -389,7 +401,7 @@ static void luces(void)
         for (i = 0; i < N_PATRONES; i++) if (tema.cadena >> i & 1) k |= 1u << NEGRAS[i];
     }
     else if (ui.pg == PG_SONG) {                /* blancas: la que suena y las de fábrica; negras: los lugares ocupados */
-        k = 0x3F00u; k |= 1u << ui.cancion;
+        k = (((1u << (LUGARES - N_CANCIONES)) - 1u) << N_CANCIONES) & 0xFFFFu; k |= 1u << ui.cancion;      /* (la nueva, ya sin tecla) */
         if ((plat_ms() / 160u) & 1u) k ^= 1u << ui.cursor;                      /* la del cursor parpadea */
         for (i = 0; i < 16u; i++) if (k >> i & 1u) b2 |= 1u << BLANCAS[i];
         for (k = b2, i = 0; i < N_CANCIONES; i++) if (ui.bpm_de[i]) k |= 1u << NEGRAS[i];
@@ -666,7 +678,7 @@ static void centro_canciones(uint32_t ahora)    /* arriba las 8 tuyas, abajo las
     int32_t i, k = ui.cursor;
     char s[16];
     for (i = 0; i < LUGARES; i++) {
-        int32_t x = 10 + (i % N_CANCIONES) * 23, y = i < N_CANCIONES ? 1 : 21, es = i == ui.cancion, hay = i >= N_CANCIONES || ui.bpm_de[i];
+        int32_t x = 10 + (i < N_CANCIONES ? i : i - N_CANCIONES) * 23, y = i < N_CANCIONES ? 1 : 21, es = i == ui.cancion, hay = i >= N_CANCIONES || ui.bpm_de[i];
         if (i == k) cv_rect(x - 2, y - 1, 24, 20, (ahora / 250u) & 1u ? K_BLANCO : K_GRIS);
         if (i == k) cv_rect(x - 1, y, 22, 18, K_NEGRO);
         cv_rect(x, y + 1, 20, 16, es ? K_LIMA : hay ? K_LINEA2 : K_LINEA);
@@ -727,6 +739,132 @@ static void dibujar_banda(uint32_t ahora)
     }
     aviso(ahora);
     cv_blit(0, 48);
+}
+
+/* HOME, tercera vista: visuales a pantalla completa, para filmar. Cada pista dispara lo suyo: el bombo un anillo que
+ * crece desde el centro y hace latir el fondo, caja y palmas una explosión de chispas, los hats destellos sueltos, el tom
+ * un anillo coral, y las notas bloques que cruzan de derecha a izquierda a la altura de su nota, cada pista con su color.
+ * Detrás, la onda; abajo, el gatito. El lienzo no llega a 240 x 240: se dibuja dos veces, la mitad de arriba y la de abajo */
+#define N_VIS 72
+enum { V_ANILLO, V_CHISPA, V_BLOQUE, V_DESTELLO };
+typedef struct { int16_t x, y, vx, vy; uint16_t vida, dura, c; uint8_t tipo, tam; } vis_t;      /* x, y en 1/16 de píxel */
+static vis_t vis[N_VIS];
+static int32_t vis_oy;                          /* qué mitad se está dibujando */
+static uint32_t vis_azar = 0x9E3779B9u;
+static const int8_t CIRCULO[32][2] = {
+    {64, 0}, {63, 12}, {59, 24}, {53, 36}, {45, 45}, {36, 53}, {24, 59}, {12, 63}, {0, 64}, {-12, 63}, {-24, 59},
+    {-36, 53}, {-45, 45}, {-53, 36}, {-59, 24}, {-63, 12}, {-64, 0}, {-63, -12}, {-59, -24}, {-53, -36}, {-45, -45},
+    {-36, -53}, {-24, -59}, {-12, -63}, {0, -64}, {12, -63}, {24, -59}, {36, -53}, {45, -45}, {53, -36}, {59, -24}, {63, -12}};
+static uint32_t vis_dado(uint32_t n) { vis_azar ^= vis_azar << 13; vis_azar ^= vis_azar >> 17; vis_azar ^= vis_azar << 5; return vis_azar % n; }
+static void vr(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c) { cv_rect(x, y - vis_oy, w, h, c); }
+static uint16_t tenue(uint16_t c)               /* el mismo color, apagándose */
+{
+    return c == K_LIMA ? K_LIMA2 : c == K_CORAL ? RGB(112, 34, 20) : c == K_ROSA ? RGB(112, 62, 82) : c == K_BLANCO ? K_GRIS : K_LINEA;
+}
+static void vis_poner(int tipo, int32_t x, int32_t y, int32_t vx, int32_t vy, uint32_t dura, uint16_t c, int32_t tam)
+{
+    int32_t i, k = 0;
+    for (i = 0; i < N_VIS; i++) {               /* un lugar libre, o el que menos vida le queda */
+        if (!vis[i].dura) { k = i; break; }
+        if (vis[i].dura - vis[i].vida < vis[k].dura - vis[k].vida) k = i;
+    }
+    vis[k].tipo = (uint8_t)tipo; vis[k].x = (int16_t)(x * 16); vis[k].y = (int16_t)(y * 16);
+    vis[k].vx = (int16_t)vx; vis[k].vy = (int16_t)vy; vis[k].vida = 0; vis[k].dura = (uint16_t)dura; vis[k].c = c; vis[k].tam = (uint8_t)tam;
+}
+static void vis_estallido(int32_t x, int32_t y, int32_t n, int32_t vel, uint32_t dura, uint16_t c, int32_t tam)
+{
+    int32_t i;
+    for (i = 0; i < n; i++) {
+        int32_t d = (int32_t)((uint32_t)(i * 32 / n) + vis_dado(3)) & 31, v = vel / 2 + (int32_t)vis_dado((uint32_t)vel);
+        vis_poner(V_CHISPA, x, y, CIRCULO[d][0] * v / 64, CIRCULO[d][1] * v / 64, dura, c, tam);
+    }
+}
+static void dibujar_visuales(uint32_t ahora)
+{
+    static uint8_t visto[N_PISTAS]; static uint32_t antes, latido, ultimo, quieto;
+    static int8_t onda_y[80];
+    static const uint16_t COLOR_NOTA[N_NOTAS] = {K_LIMA, K_CORAL, K_ROSA};
+    uint32_t dt = antes && ahora - antes < 200u ? ahora - antes : 33u;
+    int32_t i, k, p, mitad;
+    antes = ahora;
+    for (p = 0; p < N_PISTAS; p++) {            /* lo que sonó desde el cuadro anterior */
+        int32_t n = (uint8_t)(estado.toques[p] - visto[p]);
+        visto[p] = estado.toques[p];
+        if (!n || n > 8) continue;              /* (más de 8: recién llegamos, no es un golpe) */
+        ultimo = ahora;
+        switch (p) {
+        case P_KICK: vis_poner(V_ANILLO, 120, 120, 0, 0, 520, K_LIMA, 118); latido = ahora; break;
+        case P_SNARE: vis_estallido(120, 120, 16, 64, 480, K_BLANCO, 6); break;
+        case P_CLAP: vis_estallido(60 + (int32_t)vis_dado(120), 60 + (int32_t)vis_dado(120), 12, 48, 400, K_CORAL, 5); break;
+        case P_HAT: for (i = 0; i < 2; i++) vis_poner(V_DESTELLO, 12 + (int32_t)vis_dado(216), 12 + (int32_t)vis_dado(216), 0, 0, 130, K_BLANCO, 2); break;
+        case P_OPEN: for (i = 0; i < 5; i++) vis_poner(V_DESTELLO, 12 + (int32_t)vis_dado(216), 12 + (int32_t)vis_dado(216), 0, 0, 380, K_LIMA, 3); break;
+        case P_TOM: vis_poner(V_ANILLO, 60 + (int32_t)vis_dado(120), 60 + (int32_t)vis_dado(120), 0, 0, 420, K_CORAL, 56); break;
+        default:                                /* las notas: más arriba cuanto más aguda; un acorde, apilado */
+            for (i = 0; i < n && i < 3; i++) {
+                int32_t y = 204 - (estado.altura[p] % 36) * 5 - i * 10;
+                vis_poner(V_BLOQUE, 240, y, -40 - (int32_t)tema.bpm / 4, 0, 2600, COLOR_NOTA[p - P_N1], 0);
+                vis_poner(V_DESTELLO, 228, y + 3, 0, 0, 200, K_BLANCO, 3);
+            }
+        }
+    }
+    if (!estado.sonando && ahora - ultimo > 2500u && ahora - quieto > 1600u) {      /* quieto: respira despacio */
+        quieto = ahora; vis_poner(V_ANILLO, 120, 120, 0, 0, 1500, K_LINEA2, 70);
+    }
+    for (i = 0; i < N_VIS; i++) {               /* moverlos */
+        vis_t *v = &vis[i];
+        if (!v->dura) continue;
+        v->vida = (uint16_t)(v->vida + dt);
+        if (v->vida >= v->dura) { v->dura = 0; continue; }
+        v->x = (int16_t)(v->x + v->vx * (int32_t)dt / 16); v->y = (int16_t)(v->y + v->vy * (int32_t)dt / 16);
+        if (v->tipo == V_CHISPA) { v->vx = (int16_t)(v->vx * 15 / 16); v->vy = (int16_t)(v->vy * 15 / 16 + 1); }
+        if (v->tipo == V_BLOQUE && v->x < -40 * 16) v->dura = 0;
+    }
+    {                                           /* la onda, una vez por cuadro */
+        uint8_t base = (uint8_t)(osci_i - 250u), ini = base;
+        int32_t pico = 0;
+        for (i = 0; i < 80; i++)
+            if (osci[(uint8_t)(base + i)] < 0 && osci[(uint8_t)(base + i + 1)] >= 0) { ini = (uint8_t)(base + i); break; }
+        for (i = 0; i < 160; i++) { k = osci[(uint8_t)(ini + i)]; if (k < 0) k = -k; if (k > pico) pico = k; }
+        for (i = 0; i < 80; i++) onda_y[i] = (int8_t)(pico > 250 ? clamp(-osci[(uint8_t)(ini + i * 2)] * 13 / (pico > 9000 ? pico : 9000), -13, 13) : 0);
+    }
+    for (mitad = 0; mitad < 2; mitad++) {
+        uint32_t desde = ahora - latido;
+        vis_oy = mitad * 120;
+        cv_begin(240, 120, latido && desde < 90u ? RGB(24, 28, 0) : K_NEGRO);
+        for (i = 0; i < 80; i++) {
+            int32_t a = onda_y[i ? i - 1 : 0], b = onda_y[i];
+            vr(i * 3, 120 + (a < b ? a : b) * 3, 3, ((a < b ? b - a : a - b) + 2) * 3, RGB(64, 74, 0));
+        }
+        k = latido && desde < 200u ? 14 - (int32_t)desde * 10 / 200 : 4;      /* el corazón: late con el bombo */
+        vr(120 - k / 2, 120 - k / 2, k, k, latido && desde < 200u ? K_LIMA : K_LINEA2);
+        for (i = 0; i < N_VIS; i++) {
+            const vis_t *v = &vis[i];
+            int32_t x, y, t, d, r;
+            uint16_t c;
+            if (!v->dura) continue;
+            x = v->x / 16; y = v->y / 16; t = v->vida * 100 / v->dura;
+            c = t > 60 ? tenue(v->c) : v->c;
+            switch (v->tipo) {
+            case V_ANILLO:                      /* crece rápido y frena; los puntos se achican */
+                r = v->tam * (100 * 100 - (100 - t) * (100 - t)) / 10000;
+                d = 9 - t * 6 / 100;
+                for (k = 0; k < 32; k++) vr(x + CIRCULO[k][0] * r / 64 - d / 2, y + CIRCULO[k][1] * r / 64 - d / 2, d, d, c);
+                break;
+            case V_CHISPA: vr(x, y, v->tam, v->tam, c); break;
+            case V_DESTELLO:                    /* una crucecita */
+                d = t < 50 ? v->tam * 2 : v->tam;
+                vr(x - d, y, d * 2 + 2, 2, c); vr(x, y - d, 2, d * 2 + 2, c);
+                break;
+            default:                            /* bloque con su estela */
+                vr(x, y, 24, 9, c); vr(x + 24, y + 2, 16, 5, tenue(v->c)); vr(x + 40, y + 3, 12, 3, K_LINEA2);
+            }
+        }
+        if (mitad) {
+            if (!estado.sonando && ahora - ultimo > 2500u) letras(120 - ancho("PRESS PLAY", 1) / 2, 34, "PRESS PLAY", 1, 1, K_GRIS);
+            mascota(ahora, 108, 114, 2);
+        } else aviso(ahora);
+        cv_blit(0, (uint32_t)vis_oy);
+    }
 }
 
 static void dibujar_centro(uint32_t ahora)
@@ -858,7 +996,7 @@ void app_ui_init(void)
 
 void app_frame(void)
 {
-    static uint32_t centro_t, paso_visto, viva_antes; static uint8_t patron_visto = 255, en_banda;
+    static uint32_t centro_t, paso_visto, viva_antes; static uint8_t patron_visto = 255, en_vista;
     uint32_t ahora = plat_ms(), i, p = estado.sonando ? estado.paso : 99u, viva = 0;
     controles();
     if (p != paso_visto) { paso_visto = p; ui.sec = 1; }
@@ -867,13 +1005,24 @@ void app_frame(void)
     if (viva != viva_antes) { viva_antes = viva; ui.per = 1; }
     motor_parlante = plat_headphones() == 0;      /* sin auriculares: el parlante (-1, sin dato: como con auriculares) */
     { static int pila_antes = -2; int b = plat_battery(); if (b != pila_antes) { pila_antes = b; ui.cab = 1; } }
+    {                                           /* 0 las páginas, 1 la banda, 2 los visuales (toda la pantalla) */
+        uint8_t vista = ui.pg == PG_HOME ? ui.banda : 0;
+        if (vista != en_vista) {
+            if (vista == 2 || en_vista == 2) { lcd_fill(0, 0, 240, 240, K_NEGRO); todo(); }
+            else lcd_fill(0, 46, 240, 148, K_NEGRO);
+            en_vista = vista; centro_t = 0;
+        }
+    }
+    if (en_vista) ui.sec = 0;
+    if (en_vista == 2) ui.cab = ui.per = 0;
     if (ui.cab) { ui.cab = 0; dibujar_cabecera(); }
-    if ((ui.pg == PG_HOME && ui.banda) != en_banda) { en_banda ^= 1u; lcd_fill(0, 46, 240, 148, K_NEGRO); centro_t = 0; }
-    if (en_banda) ui.sec = 0;
     if (ui.sec) { ui.sec = 0; dibujar_secuencia(); }
     if (ui.per) { ui.per = 0; dibujar_perillas(ahora); }
     lector(ahora);
-    if (ahora - centro_t >= 33u) { centro_t = ahora; ui.med = 0; if (en_banda) dibujar_banda(ahora); else dibujar_centro(ahora); }
+    if (ahora - centro_t >= (en_vista == 2 ? 40u : 33u)) {
+        centro_t = ahora; ui.med = 0;
+        if (en_vista == 2) dibujar_visuales(ahora); else if (en_vista) dibujar_banda(ahora); else dibujar_centro(ahora);
+    }
 }
 
 #ifdef PLAT_HOST
@@ -895,6 +1044,9 @@ int app_expect(const char *que, int *v)
     else if (!strcmp(que, "cancion")) *v = ui.cancion;
     else if (!strcmp(que, "cursor")) *v = ui.cursor;
     else if (!strcmp(que, "banda")) *v = ui.banda;
+    else if (!strcmp(que, "estilo")) *v = tema.estilo;
+    else if (!strcmp(que, "swing")) *v = tema.swing;
+    else if (sscanf(que, "fuerza%d.%d", &t, &k) == 2) *v = PASO_VEL(p->a[t % N_PISTAS][k % PASOS]);
     else if (sscanf(que, "toques%d", &i) == 1) *v = estado.toques[i % N_PISTAS];
     else if (sscanf(que, "bpm_de%d", &i) == 1) *v = ui.bpm_de[(i - 1) & 7];
     else if (!strcmp(que, "bpm")) *v = tema.bpm;

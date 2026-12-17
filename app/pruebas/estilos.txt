@@ -1,0 +1,106 @@
+# STYLE en GLO: cada estilo pone sus sonidos, BPM y efectos, y RANDOM inventa patrones de ese género
+wait 300
+tap GLO
+# arranca con HOUSE, que abre en su estilo; bajando hasta FREE
+expect estilo 4
+turn K4 -4
+expect estilo 0
+turn K4 1
+expect estilo 1
+expect bpm 78
+expect sonido1 12
+expect sonido3 13
+wait 300
+shot estilo-ambient.ppm
+tapkey w11
+expect fuerza7.0 2
+expect fuerza8.0 2
+tap PLAY
+wav estilo-ambient.wav
+wait 8000
+wavstop
+shot estilo-ambient-2.ppm
+tap PLAY
+turn K4 1
+expect estilo 2
+expect bpm 128
+expect sonido1 4
+wait 300
+shot estilo-acid.ppm
+tapkey w11
+expect fuerza0.0 3
+expect fuerza0.4 3
+expect fuerza0.8 3
+expect fuerza0.12 3
+tap PLAY
+wav estilo-acid.wav
+wait 8000
+wavstop
+shot estilo-acid-2.ppm
+tap PLAY
+turn K4 1
+expect estilo 3
+expect bpm 132
+expect sonido2 15
+wait 300
+shot estilo-techno.ppm
+tapkey w11
+expect fuerza0.0 3
+expect fuerza4.2 2
+expect fuerza4.6 2
+tap PLAY
+wav estilo-techno.wav
+wait 8000
+wavstop
+shot estilo-techno-2.ppm
+tap PLAY
+turn K4 1
+expect estilo 4
+expect bpm 124
+expect swing 22
+expect sonido1 10
+wait 300
+shot estilo-house.ppm
+tapkey w11
+expect fuerza0.0 3
+expect fuerza2.4 3
+expect fuerza2.12 3
+tap PLAY
+wav estilo-house.wav
+wait 8000
+wavstop
+shot estilo-house-2.ppm
+tap PLAY
+# el tope: no pasa de HOUSE; bajando pasa por los otros, y FREE deja todo como quedó
+turn K4 1
+expect estilo 4
+turn K4 -4
+expect estilo 0
+# una canción de fábrica abre en FREE (con cambios sin guardar pide dos toques)
+tap SAVE
+wait 200
+tapkey w8
+tapkey w8
+wait 300
+expect estilo 0
+# cada canción de fábrica abre con su estilo: DREAM ambient, RANA libre, TECHNO techno
+tapkey w12
+tapkey w12
+wait 300
+expect estilo 1
+tapkey w13
+tapkey w13
+wait 300
+expect estilo 0
+expect bpm 138
+tapkey w14
+tapkey w14
+wait 300
+expect estilo 3
+expect bpm 132
+# JINGLE: la octava de fábrica, en la última tecla blanca
+tapkey w15
+tapkey w15
+wait 300
+expect bpm 132
+expect sonido1 6

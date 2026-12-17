@@ -53,6 +53,7 @@ Press some buttons a second time for their second page.
 | --- | --- | --- | --- |
 | HOME | Play | Filter, resonance, echo, reverb (drums: tune, decay, reverb, volume) | Notes, or the drums |
 | HOME again | The band: each track is an animal that jumps when it sounds | Same as HOME | Same as HOME |
+| HOME a third time | Visuals on the whole screen: each track draws its own shape | Same as HOME | Same as HOME |
 | SEQ | The 16 steps | Same as HOME | White: steps. Black 1 to 9: track |
 | EDIT | One step | Strength, repeats, chance, note | White: which step. Black: track |
 | ENV | Envelope | Attack, decay, sustain, release | Notes |
@@ -63,7 +64,7 @@ Press some buttons a second time for their second page.
 | FX | Effects | Drive, crush, chorus, pump | Notes |
 | FX again | | Echo time, feedback, reverb size, FREEZE | Notes |
 | SEL | Mixer | Volume, pan, reverb, mute | White 1 to 9: track. Black: mute |
-| GLO | Patterns | Scale, key, swing, pump | See Patterns |
+| GLO | Patterns | Scale, key, swing, style | See Patterns |
 | SAVE | Songs | Same as HOME | See Songs |
 
 ![The EDIT page: one track's 16 steps as bars, with an accent and a ratchet](img/edit.png "EDIT: one step at a time")
@@ -76,13 +77,14 @@ With the chord set to KEY, one key plays the chord that belongs to the scale.
 
 ## 4. Songs
 
-Press SAVE to open SONGS. There are eight places to save and five songs to start from: GATITO, HOUSE, ACID, LOFI and
-DREAM.
+Press SAVE to open SONGS. There are eight places to save and eight songs to start from: GATITO, HOUSE, ACID, LOFI,
+DREAM, RANA, TECHNO and JINGLE (Jingle Bells). HOUSE, ACID, DREAM and TECHNO open with their style (AMBIENT for DREAM), so RANDOM makes
+patterns that fit them.
 
 - SELECT moves through the songs, and PLAY opens the chosen one and starts it. You can change songs without stopping.
 - SAVE again saves where SELECT is. On a factory song or a new one, it uses the first free place.
-- White keys 1 to 8 open a song, and black keys 1 to 8 save there. White keys 9 to 13 open the factory songs, and 14
-  starts an empty one.
+- White keys 1 to 8 open a song, and black keys 1 to 8 save there. White keys 9 to 16 open the factory songs. To
+  start an empty one, turn SELECT to the + and press PLAY.
 
 If something would be lost, the screen asks AGAIN? and waits for the same press. The last song you saved comes back when
 you switch the FM-1 on.
@@ -95,6 +97,22 @@ A song has eight patterns, A to H. Press GLO:
 
 - White keys 1 to 8 choose the pattern. 9 copies it, 10 pastes, 11 clears, 12 makes a random one and 13 undoes.
 - Black keys 1 to 8 put a pattern in the chain or take it out. The chain plays from A to H.
+
+### Styles
+
+K4 on GLO is STYLE: FREE, AMBIENT, ACID, TECHNO or HOUSE. A style sets the starting sounds of the three note tracks,
+the BPM, the swing, the scale and the effects. Your patterns stay as they are. From then on, RANDOM (white key 12) makes
+patterns of that style:
+
+| Style | BPM | Sounds | What RANDOM makes |
+|---|---|---|---|
+| AMBIENT | 78 | Glass, deep, air | Almost no drums. A low note and a pad that hold, and a few high notes |
+| ACID | 128 | Acid, deep, pad | Four on the floor, offbeat hats and a 303 line with accents, octave jumps and ratchets |
+| TECHNO | 132 | Pluck, deep, air | A steady kick, running hats, open hats on the offbeat, a rolling bass and stabs |
+| HOUSE | 124 | Keys, bass, organ | Kick on every beat, claps on 2 and 4, offbeat hats, a syncopated bass and chords |
+
+FREE leaves everything as it is and RANDOM goes back to mixing everything. Turning the knob past a style applies it, so
+turning from HOUSE back to FREE passes through the others. Songs remember their style. PUMP is on the FX page.
 
 GLO also shows how much of the processor is in use (CPU), how many times the sound came late (DROPS: it should stay at
 0) and the battery. The battery is also at the top, next to the BPM, when the name leaves room; it turns lime while USB

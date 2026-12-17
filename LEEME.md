@@ -23,6 +23,7 @@ dice abajo la pantalla. PLAY arranca y para; REC graba lo que tocás (con PLAY a
 | --- | --- | --- | --- |
 | HOME | Tocar | Filtro, resonancia, eco, sala (batería: tono, largo, sala, volumen) | Notas, o la batería |
 | HOME otra vez | La banda del synth web: cada pista es un animalito que salta cuando suena | Igual que HOME | Igual que HOME |
+| HOME una tercera vez | Visuales en toda la pantalla: cada pista dibuja lo suyo | Igual que HOME | Igual que HOME |
 | SEQ | Los 16 pasos | Igual que HOME | Blancas: pasos. Negras 1 a 9: pista |
 | EDIT | Un paso | Fuerza, repeticiones, probabilidad, nota | Blancas: qué paso. Negras: pista |
 | ENV | Envolvente | Ataque, caída, sostén, final | Notas |
@@ -33,8 +34,8 @@ dice abajo la pantalla. PLAY arranca y para; REC graba lo que tocás (con PLAY a
 | FX | Efectos | Drive, crush, chorus, pump | Notas |
 | FX otra vez | | Tiempo del eco, repeticiones, tamaño de la sala, FREEZE | Notas |
 | SEL | Mezclador | Volumen, paneo, sala, mudo | Blancas 1 a 9: pista. Negras: silenciar |
-| GLO | Patrones | Escala, tónica, swing, pump | Blancas 1 a 8: patrón A a H. 9 copiar, 10 pegar, 11 borrar, 12 azar, 13 deshacer. Negras 1 a 8: cadena |
-| SAVE | Canciones: SELECT elige, PLAY abre y arranca | Igual que HOME | Blancas 1 a 8: abrir. Negras 1 a 8: guardar ahí. 9 a 13: GATITO, HOUSE, ACID, LOFI, DREAM. 14: nueva |
+| GLO | Patrones | Escala, tónica, swing, estilo (FREE, AMBIENT, ACID, TECHNO, HOUSE: sonidos, BPM y efectos, y RANDOM de ese género) | Blancas 1 a 8: patrón A a H. 9 copiar, 10 pegar, 11 borrar, 12 azar, 13 deshacer. Negras 1 a 8: cadena |
+| SAVE | Canciones: SELECT elige, PLAY abre y arranca | Igual que HOME | Blancas 1 a 8: abrir. Negras 1 a 8: guardar ahí. 9 a 16: GATITO, HOUSE, ACID, LOFI, DREAM, RANA, TECHNO, JINGLE. Nueva: SELECT hasta el + y PLAY |
 | SAVE otra vez | Guarda donde está SELECT (en una de fábrica o nueva, en el primer lugar libre) | | |
 
 Lo que pisaría algo (guardar sobre otra canción, abrir con cambios sin guardar) avisa AGAIN? y pide el mismo toque otra vez.

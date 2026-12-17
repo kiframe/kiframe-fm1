@@ -9,8 +9,10 @@ in C for the FM-1.
 - 3 note tracks with their own envelope, filter envelope, LFO and glide
 - 16 steps with accents, ratchets and chance; 8 patterns you can chain
 - Arpeggiator, one-key chords, 7 scales and swing
+- Four styles, AMBIENT, ACID, TECHNO and HOUSE: each sets the sounds, BPM and effects, and RANDOM makes patterns of that style
+- A band of pixel animals and full-screen visuals that follow every track
 - Drive, crush, chorus, pump, echo and a reverb you can freeze
-- 8 songs to save and 5 to start from
+- 8 songs to save and 8 to start from, Jingle Bells among them
 - USB MIDI and USB audio, and it works with the [FM-1 Screen Reader](https://github.com/charlesvestal/fm1-reader)
 
 ## Install

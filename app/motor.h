@@ -48,7 +48,9 @@ typedef struct {
     notas_t nt[N_NOTAS];
     golpe_t gp[N_GOLPES];
     patron_t pat[N_PATRONES];
+    uint8_t estilo;                     /* STYLE: entra en el relleno del final, las canciones viejas siguen valiendo (0 = FREE) */
 } tema_t;
+enum { E_LIBRE, E_AMBIENT, E_ACID, E_TECHNO, E_HOUSE, N_ESTILOS };
 
 typedef struct {
     volatile uint8_t sonando, paso, voces, arpeando;
@@ -69,13 +71,15 @@ extern volatile uint8_t osci_i;
 extern volatile uint8_t grabando;       /* REC: el arpegiador también escribe */
 
 void motor_inicio(void);
-#define N_DEMOS 5
+#define N_DEMOS 8
 extern const char *const NOMBRE_DEMO[N_DEMOS];
 void tema_demo(tema_t *d, int k);       /* una canción de fábrica; k = -1: vacía, para empezar de cero */
 int tema_valido(const tema_t *t);
 void poner_sonido(int n, int sonido);   /* n: pista de notas 0..2; trae la envolvente y el filtro de ese sonido */
 int en_escala(int nota);                /* la lleva a la nota de la escala más cercana, hacia abajo */
-void patron_azar(patron_t *p);
+void patron_azar(patron_t *p);          /* según STYLE */
+extern const char *const NOMBRE_ESTILO[N_ESTILOS];
+void poner_estilo(int e);               /* los sonidos, el BPM y los efectos de ese estilo */
 void elegir_patron(int p);              /* parado cambia ya; sonando, en el próximo compás */
 /* desde la pantalla: entran en una cola y el audio los toca */
 void nota_on(int pista, int nota, int vel);

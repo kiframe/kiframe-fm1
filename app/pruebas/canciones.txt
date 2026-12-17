@@ -35,8 +35,11 @@ expect bpm_de3 118
 tapkey b2
 expect bpm_de3 126
 shot can-2.ppm
-tapkey w13
+turn SELECT 20
+expect cursor 16
+tap PLAY
 expect llenos 0
+tap PLAY
 tapkey w9
 reboot
 wait 100
@@ -70,6 +73,10 @@ expect banda 1
 wait 900
 shot banda-4.ppm
 tap HOME
+expect banda 2
+wait 900
+shot visuales.ppm
+tap HOME
 expect banda 0
 wait 300
 shot banda-5.ppm
@@ -100,8 +107,8 @@ expect bpm_de5 112
 expect pagina 0
 tap SAVE
 turn SELECT 20
-expect cursor 13
-turn SELECT -5
+expect cursor 16
+turn SELECT -8
 wait 1300
 shot can-5.ppm
 tap PLAY
