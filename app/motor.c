@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MPL-2.0 · Copyright (C) 2026 Kiframe */
 /* Motor de sonido. Las ondas, la batería, las escalas y los efectos salen del synth de kiframe.xyz (juegos.js); aquí
  * cada muestra se calcula a mano, en float y sin libm. */
 #include "motor.h"

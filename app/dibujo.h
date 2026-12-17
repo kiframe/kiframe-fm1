@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MPL-2.0 · Copyright (C) 2026 Kiframe */
 /* Letras de puntos (5x7, como la Doto del BPM de la web), el gatito y los colores. Se apoya en cv_rect / cv_pset. */
 #pragma once
 #define K_NEGRO RGB(5, 5, 6)

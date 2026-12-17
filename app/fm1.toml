@@ -1,6 +1,7 @@
 # Datos para compilar con fm1-base (base/fm1-base/tools/build.py).
 name = "KIFRAME"
-id_prefix = "FM-1_58"          # propio: libre entre los firmwares publicados que se revisaron el 2026-12-17
+title = "Kiframe Synth"
+id_prefix = "FM-1_543"         # 543 = KIF en el teclado del teléfono; libre en el hub el 2026-12-17
 usb_manufacturer = "Kiframe"
 usb_product = "Kiframe Synth"
 o2 = ["motor.c"]
@@ -8,5 +9,12 @@ words = "words.tsv"
 ble = false
 lcd_panel = true               # la pantalla de los FM-1 nuevos (UC25HQ80): sin esto, colores lavados o en blanco
 author = "Kiframe"
-description = "The synth from kiframe.xyz as a firmware for the FM-1: four sounds, drums, a 16-step sequencer, filter and echo, and a cat that sleeps until you press PLAY."
-tags = ["synth"]
+licence = "MPL-2.0"
+tagline = "A pocket groovebox with a band of pixel animals"
+description = "Sixteen sounds, six drum pieces and three note tracks on a 16-step sequencer with eight chained patterns, accents, ratchets and chance. Arpeggiator, one-key chords, scales, envelopes, LFO, drive, crush, chorus, echo and a reverb you can freeze. Eight songs to save and five to start from. Press HOME twice and a band of pixel animals plays your song: each one jumps when its track sounds. A port of the synth on kiframe.xyz."
+tags = ["groovebox", "synth", "drum-machine", "sequencer", "chords"]
+repo = "https://github.com/kiframe/kiframe-fm1"
+install = "https://kiframe.github.io/kiframe-fm1/install/"
+site = "https://kiframe.github.io/kiframe-fm1/"
+screenshot = "docs/card.png"
+credits = "Built on fm1-base by Charles Vestal and felucca-bsp by Leo Kuroshita (Hügelton Instruments)."

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MPL-2.0 · Copyright (C) 2026 Kiframe */
 /* Simulador propio: corre la app entera en la Mac, sin FM-1. Lee un guion con los mismos comandos básicos que el de
  * fm1-base (wait, tap, press, release, key, turn, master, midi, shot, wav, wavstop, expect, reboot), guarda la pantalla
  * en PPM y el sonido en WAV.   Uso: sim GUION CARPETA */
@@ -20,6 +21,14 @@ static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 static void cv_blit(uint32_t x, uint32_t y)
 { if (x + cv_w > 240 || y + cv_h > 240) { fprintf(stderr, "fuera de la pantalla\n"); exit(1); } for (int j = 0; j < cv_h; j++) memcpy(&lcd[(y + j) * 240 + x], &cv_px[j * cv_w], (size_t)cv_w * 2); }
 
+/* el lector de pantalla: con LECTOR=1 se escribe lo que diría */
+#define ANN_NOW 1u
+static int lector_on(void) { static int v = -1; if (v < 0) v = getenv("LECTOR") != 0; return v; }
+static int ann_on(void) { return lector_on(); }
+static int ann_where(void) { return 0; }
+static void ann_say(const char *a, const char *b, uint32_t f) { (void)f; if (lector_on()) printf("dice: %s %s\n", a, b ? b : ""); }
+static void ann_later(const char *s, uint32_t f, uint32_t q, uint32_t n) { (void)q; (void)n; ann_say(s, 0, f); }
+static void ann_tick(uint32_t n) { (void)n; }
 #include "../app/app.c"
 
 static uint64_t ms_x256;                 /* el reloj sale del audio: 256 muestras por bloque */

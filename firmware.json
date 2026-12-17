@@ -1,13 +1,20 @@
 {
   "schema": 1,
   "id": "kiframe",
-  "name": "Kiframe",
+  "name": "Kiframe Synth",
   "author": "Kiframe",
-  "description": "The synth from kiframe.xyz as a firmware for the FM-1: four sounds, drums, a 16-step sequencer, filter and echo, and a cat that sleeps until you press PLAY.",
-  "tags": ["synth"],
+  "license": "MPL-2.0",
+  "tagline": "A pocket groovebox with a band of pixel animals",
+  "description": "Sixteen sounds, six drum pieces and three note tracks on a 16-step sequencer with eight chained patterns, accents, ratchets and chance. Arpeggiator, one-key chords, scales, envelopes, LFO, drive, crush, chorus, echo and a reverb you can freeze. Eight songs to save and five to start from. Press HOME twice and a band of pixel animals plays your song: each one jumps when its track sounds. A port of the synth on kiframe.xyz.",
+  "tags": ["groovebox", "synth", "drum-machine", "sequencer", "chords"],
+  "install": "https://kiframe.github.io/kiframe-fm1/install/",
+  "site": "https://kiframe.github.io/kiframe-fm1/",
+  "source": "https://github.com/kiframe/kiframe-fm1",
+  "screenshot": "docs/card.png",
   "hardware": {
     "models": ["FM-1"],
     "flash": ["856014", "B36014"],
     "features": ["usb-audio-in", "usb-audio-out", "screen-reader"]
-  }
+  },
+  "credits": "Built on fm1-base by Charles Vestal and felucca-bsp by Leo Kuroshita (Hügelton Instruments)."
 }

@@ -54,11 +54,12 @@ Sonidos: LEAD BASS PAD PLUCK ACID SUPER BELL ORGAN STRINGS VOICE KEYS RUBBER GLA
 Una sola vez: Podman (`brew install podman`, `podman machine init`) y `sh base/fm1-base/tools/setup_toolchain.sh --only
 jieli,ac79-sdk`. Después, con `podman machine start` hecho:
 
-    base/fm1-base/.venv/bin/python base/fm1-base/tools/build.py app      # app/build/kiframe.fwsc
+    ./build.sh      # app/build/kiframe.fwsc
 
 Las tipografías necesitan FriBidi (`brew install fribidi`, o una copia de `libfribidi` en `DYLD_FALLBACK_LIBRARY_PATH`).
 
-## Falta
+## Publicar
 
-1. Mirar el procesador en GLO con todo sonando. Si no llega, el motor quita voces solo.
-2. Para publicarlo: licencia, web, repo y captura en `fm1.toml`.
+`git tag v2.0 && git push origin v2.0`: GitHub compila, prueba, firma y publica esa versión (`release.yml`), y después arma
+la web con el instalador, el manual y el synth en el navegador (`site.yml`). La tarjeta de The Firmware Hub sale de
+`fmhub.json` y `docs/card.png`: se cambian ahí y se suben.

@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: MPL-2.0
+# La web del firmware (GitHub Pages): portada, instalador, manual y el synth en el navegador. Sale después de cada
+# versión publicada, con el paquete firmado de esa versión; o a mano, con su número.
+name: Site
+
+on:
+  workflow_run:
+    workflows: [Build and attest firmware]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "versión ya publicada, por ejemplo 2.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiframe-site
+  cancel-in-progress: false
+
+jobs:
+  site:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the emulator and the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PEDIDA: ${{ inputs.version || github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          v=${PEDIDA#v}
+          [[ "$v" =~ ^[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]{1,2})?(-[A-Za-z0-9]+)?$ ]]
+          sudo apt-get install -y -qq libfribidi0
+          python3 -m pip install -q Pillow
+          git clone -q https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" checkout -q a2b92777574c2feda07994cd4f1079a3dfc151f8   # emsdk 6.0.10
+          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.10
+          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.10
+          set +u; source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; set -u
+          mkdir -p app/build
+          gh release download "v$v" --pattern "kiframe-$v.fwsc" --dir app/build
+          ./build.sh --web --release "$v"
+          python3 base/fm1-base/tools/make_site.py app "app/build/kiframe-$v.fwsc" "$v" app/build/site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/build/site
+      - id: pages
+        uses: actions/deploy-pages@v4

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MPL-2.0 · Copyright (C) 2026 Kiframe */
 /* Kiframe Synth para el M-VAVE FM-1: la mitad del contrato que le toca a la app (ver base/fm1-base/template/app.h). */
 #pragma once
 #include <stdint.h>

@@ -1,6 +1,37 @@
 # Palabras de la pantalla para el lector de pantalla (fm1-reader): texto <TAB> cómo se dice
-# url: https://kiframe.xyz/fm1/words/
+# url: https://raw.githubusercontent.com/kiframe/kiframe-fm1/main/app/web/words/
 KIFRAME	kiframe
+GATITO	gatito
 FDBK	feedback
 FILT	filter
 RES	resonance
+VERB	reverb
+DRIV	drive
+CRSH	crush
+CHOR	chorus
+FRZE	freeze
+ATK	attack
+DEC	decay
+SUS	sustain
+REL	release
+F.EN	filter envelope
+GLID	glide
+AMT	amount
+DEST	destination
+OCTS	octaves
+CHRD	chord
+SCAL	scale
+SWNG	swing
+RPT	repeats
+PROB	chance
+SEQ	sequencer
+GLO	patterns
+MIX	mixer
+UPDN	up and down
+CHRO	chromatic
+MAJ	major
+MIN	minor
+PENT	pentatonic
+DORI	dorian
+JAPN	japanese
+BPM	beats per minute

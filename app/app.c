@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MPL-2.0 · Copyright (C) 2026 Kiframe */
 /* Kiframe Synth para el FM-1, versión 2: controles y pantalla.
  *   SELECT elige la pista · PRESET su sonido (o su kit) · ALGO el BPM · K1..K4 lo que dice la pantalla
  *   HOME  tocar            SEQ  los 16 pasos, en las 16 teclas blancas      EDIT  fuerza, repeticiones y probabilidad
@@ -50,6 +51,7 @@ void app_say(const char *a, const char *b)
 {
     copiar(ui.aviso[0], a, 16); copiar(ui.aviso[1], b, 16);
     ui.aviso_hasta = plat_ms() + 1200u;
+    ann_say(a, b && *b ? b : 0, ANN_NOW);       /* y al lector de pantalla */
 }
 static int es_nota(void) { return ui.pista >= P_N1; }
 static void todo(void) { ui.cab = ui.med = ui.sec = ui.per = 1; }
@@ -779,6 +781,61 @@ static void dibujar_perillas(uint32_t ahora)
     cv_blit(0, 194);
 }
 
+/* Lector de pantalla (announce.c de fm1-base): una computadora que escucha por USB dice en voz alta la página, la pista,
+ * su sonido, la perilla que se mueve y PLAY. Si nadie escucha, no hace nada */
+static void pegar(char *d, const char *s, uint32_t n)
+{
+    uint32_t i = 0;
+    while (d[i]) i++;
+    if (i && i + 2u < n) { d[i++] = ' '; d[i] = 0; }
+    copiar(d + i, s, n - i);
+}
+static void valor(const perilla_t *k, char *t)
+{
+    int v = leer(k), i;
+    if (v < 0) copiar(t, "NONE", 8);
+    else if (k->lista) copiar(t, k->lista[v], 8);
+    else if (k->donde == 'A') { copiar(t, T_RAIZ[v % 12], 8); for (i = 0; t[i]; i++) {} t[i] = (char)('0' + clamp(v / 12 - 1, 0, 9)); t[i + 1] = 0; }
+    else numero(v, t);
+}
+static void lector(uint32_t ahora)
+{
+    static uint8_t antes[10];
+    static int16_t vals[4];
+    static const char *const PAGINA[N_PG] = {"HOME", "SEQ", "FX", "ENV", "LFO", "ARP", "MIX", "EDIT", "GLO", "SONGS"};
+    const perilla_t *k = perillas();
+    char s[96], v[8];
+    uint32_t i, donde;
+    int nueva;
+    if (!ann_on()) { antes[9] = 0; return; }
+    donde = (uint32_t)ann_where() | !antes[9];
+    {
+        const uint8_t hoy[10] = {(uint8_t)(ui.pg * 2 + ui.sub), ui.pista, (uint8_t)(es_nota() ? tema.nt[ui.np].sonido : tema.gp[ui.pista].kit),
+                                 ui.pg == PG_EDIT ? ui.paso : 0, ui.pg == PG_SONG ? ui.cursor : 0, tema.patron, estado.sonando, tema.bpm, 0, 1};
+        s[0] = 0;
+        nueva = donde || hoy[0] != antes[0] || hoy[1] != antes[1];
+        if (donde || hoy[0] != antes[0]) { pegar(s, PAGINA[ui.pg], sizeof s); if (ui.sub) pegar(s, "2", sizeof s); }
+        if (donde || hoy[1] != antes[1]) pegar(s, PISTA[ui.pista], sizeof s);
+        if (nueva || hoy[2] != antes[2]) pegar(s, es_nota() ? NOMBRE_SONIDO[tema.nt[ui.np].sonido] : NOMBRE_KIT[ui.pista][tema.gp[ui.pista].kit], sizeof s);
+        if (ui.pg == PG_EDIT && (nueva || hoy[3] != antes[3])) { pegar(s, "STEP", sizeof s); numero(ui.paso + 1, v); pegar(s, v, sizeof s); }
+        if (ui.pg == PG_SONG && (nueva || hoy[4] != antes[4])) {
+            if (ui.cursor < N_CANCIONES) { pegar(s, "SONG", sizeof s); numero(ui.cursor + 1, v); pegar(s, v, sizeof s); if (!ui.bpm_de[ui.cursor]) pegar(s, "EMPTY", sizeof s); }
+            else pegar(s, ui.cursor < N_CANCIONES + N_DEMOS ? NOMBRE_DEMO[ui.cursor - N_CANCIONES] : "NEW SONG", sizeof s);
+        }
+        if (donde || (!tema.cadena && hoy[5] != antes[5])) { pegar(s, "PATTERN", sizeof s); v[0] = (char)('A' + tema.patron); v[1] = 0; pegar(s, v, sizeof s); }
+        if (donde || hoy[6] != antes[6]) pegar(s, estado.sonando ? "PLAY" : "STOP", sizeof s);
+        if (donde || hoy[7] != antes[7]) { numero(tema.bpm, v); pegar(s, v, sizeof s); pegar(s, "BPM", sizeof s); }
+        for (i = 0; i < 10u; i++) antes[i] = hoy[i];
+    }
+    for (i = 0; i < 4u; i++) {                  /* las perillas: la que se movió, o las cuatro en una página nueva */
+        int x = leer(&k[i]);
+        if (nueva || x != vals[i]) { valor(&k[i], v); pegar(s, k[i].nombre, sizeof s); pegar(s, v, sizeof s); }
+        vals[i] = (int16_t)x;
+    }
+    if (s[0]) { if (nueva) ann_say(s, 0, ANN_NOW); else ann_later(s, ANN_NOW, 150, ahora); }
+    ann_tick(ahora);
+}
+
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, K_NEGRO);
@@ -799,6 +856,7 @@ void app_frame(void)
     if (en_banda) ui.sec = 0;
     if (ui.sec) { ui.sec = 0; dibujar_secuencia(); }
     if (ui.per) { ui.per = 0; dibujar_perillas(ahora); }
+    lector(ahora);
     if (ahora - centro_t >= 33u) { centro_t = ahora; ui.med = 0; if (en_banda) dibujar_banda(ahora); else dibujar_centro(ahora); }
 }
 
