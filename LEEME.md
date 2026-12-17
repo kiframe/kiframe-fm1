@@ -17,11 +17,12 @@ diciembre de 2026.
 ## Controles
 
 **Siempre:** SELECT elige la pista (6 de batería y 3 de notas), PRESET su sonido o su kit, ALGORITHM el BPM, K1 a K4 lo que
-dice abajo la pantalla. PLAY arranca y para; REC graba lo que tocás (con PLAY andando). SAVE guarda; OCT- y OCT+, la octava.
+dice abajo la pantalla. PLAY arranca y para; REC graba lo que tocás (con PLAY andando). OCT- y OCT+, la octava.
 
 | Botón | Página | K1 K2 K3 K4 | Teclas |
 | --- | --- | --- | --- |
 | HOME | Tocar | Filtro, resonancia, eco, sala (batería: tono, largo, sala, volumen) | Notas, o la batería |
+| HOME otra vez | La banda del synth web: cada pista es un animalito que salta cuando suena | Igual que HOME | Igual que HOME |
 | SEQ | Los 16 pasos | Igual que HOME | Blancas: pasos. Negras 1 a 9: pista |
 | EDIT | Un paso | Fuerza, repeticiones, probabilidad, nota | Blancas: qué paso. Negras: pista |
 | ENV | Envolvente | Ataque, caída, sostén, final | Notas |
@@ -33,11 +34,20 @@ dice abajo la pantalla. PLAY arranca y para; REC graba lo que tocás (con PLAY a
 | FX otra vez | | Tiempo del eco, repeticiones, tamaño de la sala, FREEZE | Notas |
 | SEL | Mezclador | Volumen, paneo, sala, mudo | Blancas 1 a 9: pista. Negras: silenciar |
 | GLO | Patrones | Escala, tónica, swing, pump | Blancas 1 a 8: patrón A a H. 9 copiar, 10 pegar, 11 borrar, 12 azar, 13 deshacer. Negras 1 a 8: cadena |
+| SAVE | Canciones | Igual que HOME | Blancas 1 a 8: abrir. Negras 1 a 8: guardar ahí. 9 a 13: GATITO, HOUSE, ACID, LOFI, DREAM. 14: nueva |
+| SAVE otra vez | Guarda la que suena en su lugar (si es nueva, en el primero libre) | | |
+
+Lo que pisaría algo (guardar sobre otra canción, abrir con cambios sin guardar) avisa AGAIN? y pide el mismo toque otra vez.
+Al prender, vuelve la última canción guardada. Se puede cambiar de canción sin parar la música.
 
 GLO muestra también cuánto procesador usa (en el simulador, siempre 0). Por MIDI, el canal 10 toca la batería y los demás,
 la pista de notas elegida.
 
 Sonidos: LEAD BASS PAD PLUCK ACID SUPER BELL ORGAN STRINGS VOICE KEYS RUBBER GLASS AIR CHIP DEEP.
+
+## Tocarlo solo, por USB
+
+    base/fm1-base/.venv/bin/python simulador/tocar.py --aparato      # GATITO con la banda en pantalla, 57 s
 
 ## Compilar el .fwsc
 

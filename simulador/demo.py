@@ -36,7 +36,7 @@ boton('SEQ', C(15.05)); girar('SELECT', -6, C(15.1), 200); foto(10, C(15.6))
 boton('HOME', C(15.8)); girar('SELECT', 5, C(15.82), 60); girar('PRESET', -6, C(15.9), 40)
 F = C(16); boton('PLAY', F - 25)                                      # el final: una campana sola en la sala
 for n in (60, 67, 72, 75): tecla(n, F + 20 + (n - 60) * 14, 900)
-foto(11, F + 500); boton('SAVE', F + 1500); foto(12, F + 1700); en(F + 7000, 'wavstop')
+foto(11, F + 500); boton('SAVE', F + 1400); boton('SAVE', F + 1500); foto(12, F + 1700); en(F + 7000, 'wavstop')
 out, ahora = ['# Generado por simulador/demo.py'], 0.0
 for t, s in sorted(ev, key=lambda x: x[0]):
     if t > ahora + 1e-6: out.append(f'wait {t - ahora:.3f}'); ahora = t

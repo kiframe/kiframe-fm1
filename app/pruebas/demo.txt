@@ -642,7 +642,11 @@ wait 70.000
 key 19 up
 wait 42.000
 key 22 up
-wait 370.000
+wait 270.000
+press SAVE
+wait 30.000
+release SAVE
+wait 70.000
 press SAVE
 wait 30.000
 release SAVE

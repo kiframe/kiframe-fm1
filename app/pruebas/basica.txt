@@ -170,6 +170,7 @@ wait 400
 shot 16-tocando.ppm
 tap PLAY
 tap SAVE
+tap SAVE
 expect sucio 0
 wait 60
 shot 17-guardado.ppm

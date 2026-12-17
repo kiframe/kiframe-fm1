@@ -1,0 +1,77 @@
+# Ocho canciones: guardar, abrir, pisar con dos toques, las de fábrica, la nueva, y que al prender vuelva la última
+wait 200
+expect cancion 255
+tap SAVE
+expect pagina 90
+shot can-1.ppm
+tap SAVE
+expect cancion 0
+expect pagina 0
+expect bpm_de1 112
+# GATITO: sin guardar nada, entra directo; se guarda en la 3
+tap SAVE
+tapkey w8
+expect bpm 118
+expect cancion 255
+tapkey b2
+expect cancion 2
+expect bpm_de3 118
+turn ALGO 5
+expect sucio 1
+# abrir con cambios sin guardar pide dos toques
+tapkey w0
+expect bpm 123
+tapkey w0
+expect bpm 112
+expect cancion 0
+# vacía: no abre
+tapkey w6
+expect cancion 0
+# pisar otra canción pide dos toques
+tapkey w10
+expect bpm 126
+tapkey b2
+expect bpm_de3 118
+tapkey b2
+expect bpm_de3 126
+shot can-2.ppm
+tapkey w13
+expect llenos 0
+tapkey w9
+reboot
+wait 100
+expect cancion 2
+expect bpm 126
+# cambiar de canción sin parar, y la banda
+tap SAVE
+tapkey w8
+tap PLAY
+tap HOME
+expect banda 0
+wait 300
+tap HOME
+expect banda 1
+wait 400
+shot banda-0.ppm
+wait 8100
+shot banda-1.ppm
+wait 2035
+shot banda-2.ppm
+wait 480
+shot banda-3.ppm
+expect toques0 >8
+expect toques6 >3
+tap SAVE
+wait 200
+tapkey w10
+expect sonando 1
+tap HOME
+expect banda 1
+wait 900
+shot banda-4.ppm
+tap HOME
+expect banda 0
+wait 300
+shot banda-5.ppm
+tap PLAY
+expect pico <100

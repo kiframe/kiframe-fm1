@@ -38,6 +38,8 @@ void plat_glow(int on) { (void)on; }
 void plat_midi_out(uint32_t p) { (void)p; midi_sal++; }
 int plat_midi_in(uint32_t *p, int *q) { if (midi_r == midi_w) return 0; *p = midi_cola[midi_r++ & 63u]; if (q) *q = PORT_USB; return 1; }
 int plat_store_load(uint32_t o, void *d, uint32_t m) { if (!flash_n[o] || (uint32_t)flash_n[o] > m) return -1; memcpy(d, flash[o], (size_t)flash_n[o]); return flash_n[o]; }
+int plat_store_size(uint32_t o) { return flash_n[o] ? flash_n[o] : -1; }
+int plat_store_head(uint32_t o, void *d, uint32_t n) { if ((uint32_t)flash_n[o] < n || !n) return -1; memcpy(d, flash[o], n); return (int)n; }
 int plat_store_save(uint32_t o, const void *s, uint32_t n) { if (n > 3840) return -1; memcpy(flash[o], s, n); flash_n[o] = (int)n; return 0; }
 
 static FILE *video; static uint32_t video_n;

@@ -205,6 +205,7 @@ static void tocar(int t, int nota, float vel, int tecla, int32_t dura)
     z->nota = (int16_t)nota; z->tecla = (int16_t)tecla; z->edad = reloj_voz++; z->queda = dura; z->vel = vel; z->fe = 1.0f;
     z->tono = q->glide && ultimo_tono[t] > 0 ? ultimo_tono[t] : (float)nota;
     ultimo_tono[t] = (float)nota;
+    estado.altura[P_N1 + t] = (uint8_t)nota; estado.toques[P_N1 + t]++;
 }
 static void tocar_acorde(int t, int nota, float vel, int tecla, int32_t dura)
 {
@@ -224,6 +225,7 @@ void golpe_audio(int p, int vel)
     d->kt = caida(z->dt * largo); d->kr = caida(z->dr * largo);
     d->env = z->at; d->envr = z->ar;
     if (p == P_HAT) tam[P_OPEN].env *= .05f, tam[P_OPEN].envr *= .05f;   /* el cerrado corta al abierto */
+    estado.toques[p]++;
     if (p == P_KICK) { duck = 1.0f; estado.bombos++; }
 }
 
@@ -711,13 +713,13 @@ void motor_render(int32_t *lr, uint32_t n, float ganancia)
 }
 
 /* ---------------------------------------------------------------- tema --- */
-void poner_sonido(int t, int s)
+static void sonido_en(notas_t *q, int s)
 {
-    notas_t *q = &tema.nt[t];
     const sonido_t *p = &SONIDOS[s];
     q->sonido = (uint8_t)s; q->corte = p->corte; q->res = p->res; q->atq = p->atq; q->cae = p->cae; q->sos = p->sos;
     q->suelta = p->suelta; q->fenv = p->fenv; q->detune = p->detune; q->gate = p->gate; q->eco = p->eco; q->rev = p->rev;
 }
+void poner_sonido(int t, int s) { sonido_en(&tema.nt[t], s); }
 void elegir_patron(int p)
 {
     if (estado.sonando) estado.en_cola = (uint8_t)(p == tema.patron ? 255 : p);
@@ -747,41 +749,120 @@ static void renglon(patron_t *p, int t, const char *s)
     int i = 0;
     for (; *s && i < PASOS; s++) if (*s != ' ') p->a[t][i++] = *s == '.' ? 0 : (uint8_t)(*s - '0');
 }
-void tema_de_fabrica(void)
+static void demo_house(tema_t *d)
 {
     static const uint8_t BAJO[PASOS] = {60, 60, 60, 63, 60, 60, 67, 60, 65, 60, 60, 63, 60, 60, 70, 60};
     static const uint8_t MEL[PASOS] = {72, 72, 75, 72, 79, 72, 77, 75, 72, 72, 70, 72, 67, 72, 70, 72};
     static const uint8_t ACO[4] = {60, 56, 63, 58};
     int i, t, k;
-    uint8_t *b = (uint8_t *)&tema;
-    for (i = 0; i < (int)sizeof tema; i++) b[i] = 0;
-    tema.magia = 0x32464B46u;           /* "FKF2" */
-    tema.bpm = 112; tema.repite = 35; tema.eco_t = 2; tema.sala = 45; tema.chorus = 15; tema.pump = 20;
-    poner_sonido(0, 0); poner_sonido(1, 1); poner_sonido(2, 2);
-    for (t = 0; t < N_NOTAS; t++) { tema.nt[t].vol = 80; tema.nt[t].lfo_hz = 55; tema.nt[t].arp_vel = 2; }
-    tema.nt[0].pan = 50; tema.nt[1].pan = 50; tema.nt[2].pan = 50; tema.nt[2].acorde = AC_MIN; tema.nt[2].vol = 66;
-    for (t = 0; t < N_GOLPES; t++) tema.gp[t] = (golpe_t){0, 50, 50, 80, 50, (uint8_t)(t == P_KICK ? 0 : 10)};
-    tema.gp[P_HAT].pan = 60; tema.gp[P_OPEN].pan = 40; tema.gp[P_TOM].pan = 35; tema.gp[P_CLAP].rev = 30; tema.gp[P_HAT].vol = 70; tema.gp[P_OPEN].vol = 66;
+    uint8_t *b = (uint8_t *)d;
+    for (i = 0; i < (int)sizeof *d; i++) b[i] = 0;
+    d->magia = TEMA_MAGIA;
+    d->bpm = 112; d->repite = 35; d->eco_t = 2; d->sala = 45; d->chorus = 15; d->pump = 20;
+    sonido_en(&d->nt[0], 0); sonido_en(&d->nt[1], 1); sonido_en(&d->nt[2], 2);
+    for (t = 0; t < N_NOTAS; t++) { d->nt[t].vol = 80; d->nt[t].lfo_hz = 55; d->nt[t].arp_vel = 2; }
+    d->nt[0].pan = 50; d->nt[1].pan = 50; d->nt[2].pan = 50; d->nt[2].acorde = AC_MIN; d->nt[2].vol = 66;
+    for (t = 0; t < N_GOLPES; t++) d->gp[t] = (golpe_t){0, 50, 50, 80, 50, (uint8_t)(t == P_KICK ? 0 : 10)};
+    d->gp[P_HAT].pan = 60; d->gp[P_OPEN].pan = 40; d->gp[P_TOM].pan = 35; d->gp[P_CLAP].rev = 30; d->gp[P_HAT].vol = 70; d->gp[P_OPEN].vol = 66;
     for (k = 0; k < N_PATRONES; k++)
-        for (i = 0; i < PASOS; i++) { tema.pat[k].n[0][i] = MEL[i]; tema.pat[k].n[1][i] = BAJO[i]; tema.pat[k].n[2][i] = ACO[i / 4]; }
+        for (i = 0; i < PASOS; i++) { d->pat[k].n[0][i] = MEL[i]; d->pat[k].n[1][i] = BAJO[i]; d->pat[k].n[2][i] = ACO[i / 4]; }
     /* A: el mismo patrón con el que arranca el synth web */
-    renglon(&tema.pat[0], P_KICK, "3...3...3...3..."); renglon(&tema.pat[0], P_SNARE, "....3.......3..."); renglon(&tema.pat[0], P_HAT, ".231.231.231.231");
-    renglon(&tema.pat[0], P_N2, "3..3..3.3..3..3.");
+    renglon(&d->pat[0], P_KICK, "3...3...3...3..."); renglon(&d->pat[0], P_SNARE, "....3.......3..."); renglon(&d->pat[0], P_HAT, ".231.231.231.231");
+    renglon(&d->pat[0], P_N2, "3..3..3.3..3..3.");
     /* B: entra el pad */
-    tema.pat[1] = tema.pat[0];
-    renglon(&tema.pat[1], P_CLAP, "....3.......3..2"); renglon(&tema.pat[1], P_SNARE, "......1........."); renglon(&tema.pat[1], P_OPEN, "..3...3...3...3."); renglon(&tema.pat[1], P_N3, "3.......3.......");
+    d->pat[1] = d->pat[0];
+    renglon(&d->pat[1], P_CLAP, "....3.......3..2"); renglon(&d->pat[1], P_SNARE, "......1........."); renglon(&d->pat[1], P_OPEN, "..3...3...3...3."); renglon(&d->pat[1], P_N3, "3.......3.......");
     /* C: y la melodía */
-    tema.pat[2] = tema.pat[1];
-    renglon(&tema.pat[2], P_N1, "3.2.3.23..2.3.2.");
+    d->pat[2] = d->pat[1];
+    renglon(&d->pat[2], P_N1, "3.2.3.23..2.3.2.");
     /* D: el remate, con repeticiones */
-    tema.pat[3] = tema.pat[1];
-    renglon(&tema.pat[3], P_KICK, "3...3...3.3.3.33"); renglon(&tema.pat[3], P_TOM, "..........2.3.3."); renglon(&tema.pat[3], P_SNARE, "....3.......3.3.");
-    tema.pat[3].a[P_SNARE][14] = 2 | 3u << 2; tema.pat[3].a[P_HAT][7] = 2 | 2u << 2;
+    d->pat[3] = d->pat[1];
+    renglon(&d->pat[3], P_KICK, "3...3...3.3.3.33"); renglon(&d->pat[3], P_TOM, "..........2.3.3."); renglon(&d->pat[3], P_SNARE, "....3.......3.3.");
+    d->pat[3].a[P_SNARE][14] = 2 | 3u << 2; d->pat[3].a[P_HAT][7] = 2 | 2u << 2;
+}
+/* notas de un renglón: una por paso, o una cada «cada» pasos */
+static void notas(patron_t *p, int t, const uint8_t *n, int cada) { int i; for (i = 0; i < PASOS; i++) p->n[t][i] = n[i / cada]; }
+static void vaciar(tema_t *d) { int k, t, i; for (k = 0; k < N_PATRONES; k++) for (t = 0; t < N_PISTAS; t++) for (i = 0; i < PASOS; i++) d->pat[k].a[t][i] = 0; }
+
+const char *const NOMBRE_DEMO[N_DEMOS] = {"GATITO", "HOUSE", "ACID", "LOFI", "DREAM"};
+void tema_demo(tema_t *d, int k)
+{
+    int i;
+    demo_house(d);
+    if (k == 1) return;
+    vaciar(d);
+    if (k == 0) {                       /* GATITO: ocho compases, La menor - Fa - Do - Sol dos veces; primero entra la base, después la melodía */
+        static const uint8_t RA[4] = {57, 53, 60, 55};
+        static const uint8_t ME[4][16] = {{76, 76, 76, 76, 76, 74, 74, 72, 72, 72, 69, 69, 72, 72, 74, 74}, {72, 72, 72, 72, 72, 69, 69, 72, 72, 72, 74, 74, 76, 76, 76, 76},
+                                          {79, 79, 79, 79, 79, 76, 76, 74, 74, 74, 72, 72, 74, 74, 76, 76}, {74, 74, 74, 74, 74, 71, 71, 74, 74, 74, 76, 74, 71, 71, 74, 74}};
+        static const char *const RI[4] = {"3..3.2.3..2.3.2.", "3..3.2.3..2.3...", "3..3.2.3..2.3.2.", "3..3.2.3..232.3."};
+        d->bpm = 118; d->escala = 2; d->raiz = 9; d->pump = 48; d->chorus = 28; d->cadena = 255; d->sala = 52; d->repite = 42; d->eco_t = 2;
+        sonido_en(&d->nt[0], 3); d->nt[0].vol = 84; d->nt[0].eco = 42; d->nt[0].rev = 32; d->nt[0].cae = 80;
+        sonido_en(&d->nt[1], 11); d->nt[1].vol = 80; d->nt[1].glide = 12;
+        sonido_en(&d->nt[2], 5); d->nt[2].acorde = AC_KEY; d->nt[2].vol = 66; d->nt[2].gate = 52; d->nt[2].rev = 45;
+        d->nt[2].lfo_dst = LFO_FILTRO; d->nt[2].lfo_hz = 2; d->nt[2].lfo_amt = 30;
+        for (i = 0; i < 8; i++) {
+            patron_t *p = &d->pat[i];
+            int r = RA[i % 4], s;
+            for (s = 0; s < PASOS; s++) { p->n[1][s] = (uint8_t)(s == 6 || s == 14 ? r + 12 : r); p->n[2][s] = (uint8_t)(r + (r < 57 ? 12 : 0)); }
+            notas(p, 0, ME[i % 4], 1);
+            renglon(p, P_KICK, i == 7 ? "3...3...3...3.23" : "3...3...3...3..."); renglon(p, P_N2, "3..3..2.3..3..2."); renglon(p, P_HAT, i ? "2.312.312.312.31" : "..3...3...3...3.");
+            if (i > 0) renglon(p, P_CLAP, "....3.......3...");
+            if (i > 1) renglon(p, P_N3, "3..3..2...3.....");
+            if (i > 2) renglon(p, P_OPEN, "..3...3...3...3.");
+            if (i > 3) { renglon(p, P_N1, RI[i % 4]); renglon(p, P_SNARE, ".......1.1.....1"); renglon(p, P_TOM, i & 1 ? "..............2." : "......2........."); }
+        }
+        renglon(&d->pat[3], P_SNARE, "........1.1.2.23"); renglon(&d->pat[3], P_TOM, "............2.33"); d->pat[3].a[P_SNARE][15] = 3 | 2u << 2;
+        renglon(&d->pat[7], P_SNARE, ".......1.1..2.23"); d->pat[7].a[P_CLAP][15] = 2 | 2u << 2; renglon(&d->pat[7], P_TOM, "..........2.3.33");
+    } else if (k == 2) {                       /* ACID: el bajo manda; el filtro se abre y se cierra solo, despacio */
+        static const uint8_t B1[16] = {57, 57, 69, 57, 60, 57, 57, 69, 57, 64, 57, 55, 57, 67, 57, 60}, B2[16] = {57, 69, 57, 60, 57, 57, 72, 57, 55, 57, 67, 57, 64, 57, 69, 67};
+        static const uint8_t AC[4] = {57, 57, 53, 55};
+        d->bpm = 126; d->drive = 34; d->escala = 2; d->raiz = 9; d->pump = 35; d->cadena = 15; d->sala = 35;
+        sonido_en(&d->nt[1], 4); d->nt[1].glide = 28; d->nt[1].lfo_dst = LFO_FILTRO; d->nt[1].lfo_hz = 4; d->nt[1].lfo_amt = 45; d->nt[1].eco = 18;
+        sonido_en(&d->nt[2], 5); d->nt[2].acorde = AC_KEY; d->nt[2].vol = 60; d->nt[2].gate = 30; d->nt[2].eco = 40;
+        sonido_en(&d->nt[0], 14); d->nt[0].eco = 40;
+        for (i = 0; i < 4; i++) {
+            patron_t *p = &d->pat[i];
+            notas(p, 1, i & 1 ? B2 : B1, 1); notas(p, 2, AC, 4);
+            renglon(p, P_N2, i & 1 ? "3323.323.33.2332" : "3.3231.23.33.23."); renglon(p, P_KICK, i == 3 ? "3...3...3...3.33" : "3...3...3...3...");
+            renglon(p, P_HAT, "2.212.212.212.21"); renglon(p, P_OPEN, "..3...3...3...3."); renglon(p, P_CLAP, "....3.......3...");
+            if (i > 1) renglon(p, P_N3, "..3..3....3..2..");
+        }
+        d->pat[3].a[P_CLAP][14] = 2 | 3u << 2; renglon(&d->pat[3], P_TOM, "..........2.2.33");
+    } else if (k == 3) {                /* LOFI: lento, con swing, piano eléctrico y una campanita lejos */
+        static const uint8_t AC[4][2] = {{57, 53}, {60, 55}, {57, 53}, {50, 52}}, BA[4][2] = {{57, 53}, {60, 55}, {57, 53}, {50, 52}};
+        static const uint8_t ME[16] = {76, 76, 74, 76, 72, 72, 69, 72, 79, 79, 76, 76, 74, 74, 72, 69};
+        d->bpm = 78; d->swing = 46; d->escala = 2; d->raiz = 9; d->crush = 12; d->chorus = 35; d->cadena = 15; d->pump = 30; d->sala = 50; d->eco_t = 3;
+        sonido_en(&d->nt[2], 10); d->nt[2].acorde = AC_KEY; d->nt[2].gate = 92; d->nt[2].vol = 78; d->nt[2].corte = 58;
+        sonido_en(&d->nt[1], 15); d->nt[1].vol = 84;
+        sonido_en(&d->nt[0], 6); d->nt[0].vol = 46; d->nt[0].eco = 45; d->nt[0].rev = 60;
+        d->gp[P_KICK].kit = 1; d->gp[P_KICK].largo = 34; d->gp[P_SNARE].kit = 3; d->gp[P_HAT].kit = 2; d->gp[P_HAT].vol = 46; d->gp[P_TOM].kit = 1;
+        for (i = 0; i < 4; i++) {
+            patron_t *p = &d->pat[i];
+            notas(p, 2, AC[i], 8); notas(p, 1, BA[i], 8); notas(p, 0, ME, 1);
+            renglon(p, P_N3, "3.....2.3......."); renglon(p, P_N2, "3..2..2.3....2.."); renglon(p, P_N1, i & 1 ? "..2...2.....2..." : "........2.2...1.");
+            renglon(p, P_KICK, i & 1 ? "3......3..3....2" : "3......3..3....."); renglon(p, P_SNARE, "....3.......3..1"); renglon(p, P_HAT, "3.2.3.213.2.3.22");
+        }
+        renglon(&d->pat[3], P_TOM, "..........2..2.2");
+    } else if (k == 4) {                /* DREAM: cuerdas, vidrio y mucha sala */
+        static const uint8_t AC[4] = {60, 57, 65, 55}; static const uint8_t ME[2][16] = {{60, 64, 67, 71, 72, 71, 67, 64, 60, 64, 67, 71, 76, 71, 67, 64}, {60, 65, 69, 72, 76, 72, 69, 65, 59, 62, 67, 71, 74, 71, 67, 62}};
+        d->bpm = 92; d->escala = 1; d->chorus = 55; d->cadena = 15; d->pump = 45; d->sala = 78; d->repite = 50; d->eco_t = 2;
+        sonido_en(&d->nt[2], 8); d->nt[2].acorde = AC_KEY; d->nt[2].gate = 100; d->nt[2].vol = 74;
+        sonido_en(&d->nt[1], 15); d->nt[1].gate = 100;
+        sonido_en(&d->nt[0], 3); d->nt[0].vol = 62; d->nt[0].eco = 50; d->nt[0].rev = 45; d->nt[0].lfo_dst = LFO_PAN; d->nt[0].lfo_hz = 25; d->nt[0].lfo_amt = 60;
+        d->gp[P_KICK].kit = 1; d->gp[P_KICK].largo = 40; d->gp[P_SNARE].kit = 2; d->gp[P_SNARE].rev = 45; d->gp[P_HAT].kit = 1; d->gp[P_OPEN].kit = 1; d->gp[P_OPEN].vol = 50;
+        for (i = 0; i < 4; i++) {
+            patron_t *p = &d->pat[i];
+            notas(p, 2, &AC[i], 16); notas(p, 1, &AC[i], 16); notas(p, 0, ME[i > 1], 1);
+            renglon(p, P_N3, "3...2...2...2..."); renglon(p, P_N2, "3.......2....."); renglon(p, P_N1, "2.1.2.1.2.1.2.1.");
+            renglon(p, P_KICK, "3.......3......."); renglon(p, P_HAT, "..1...1...1...11"); if (i & 1) { renglon(p, P_SNARE, "....2.......2..."); renglon(p, P_OPEN, "..........1....."); }
+        }
+    }
 }
 int tema_valido(const tema_t *t)
 {
     int i, k;
-    if (t->magia != 0x32464B46u || t->bpm < BPM_MIN || t->bpm > BPM_MAX || t->swing > 100 || t->escala >= N_ESCALAS || t->raiz > 11
+    if (t->magia != TEMA_MAGIA || t->bpm < BPM_MIN || t->bpm > BPM_MAX || t->swing > 100 || t->escala >= N_ESCALAS || t->raiz > 11
         || t->patron >= N_PATRONES || t->drive > 100 || t->crush > 100 || t->chorus > 100 || t->pump > 100 || t->eco_t > 4 || t->repite > 100
         || t->sala > 100 || t->helado > 1 || t->hold > 1 || t->octava < -2 || t->octava > 2) return 0;
     for (i = 0; i < N_NOTAS; i++) {

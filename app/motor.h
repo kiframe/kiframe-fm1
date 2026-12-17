@@ -35,6 +35,7 @@ typedef struct { uint8_t a[N_PISTAS][PASOS], n[N_NOTAS][PASOS]; } patron_t;
 #define PASO_PROB(a) ((a) >> 4 & 3u)
 
 /* todo lo que se guarda con SAVE (entra en un objeto de la memoria: 3840 bytes como mucho) */
+#define TEMA_MAGIA 0x32464B46u          /* "FKF2" */
 typedef struct {
     uint32_t magia;
     uint16_t mudas;                     /* un bit por pista */
@@ -42,7 +43,7 @@ typedef struct {
     uint8_t bpm, swing, escala, raiz;
     uint8_t drive, crush, chorus, pump, eco_t, repite, sala, helado, hold;
     int8_t octava;
-    uint8_t libre[2];
+    uint16_t orden;                     /* cuál se guardó última: con esa arranca */
     notas_t nt[N_NOTAS];
     golpe_t gp[N_GOLPES];
     patron_t pat[N_PATRONES];
@@ -53,6 +54,7 @@ typedef struct {
     volatile uint8_t en_cola;           /* patrón que entra en el próximo compás, 255 = ninguno */
     volatile uint32_t golpes;           /* cuenta de negras desde PLAY: el gatito la sigue */
     volatile uint32_t bombos;           /* y cuántas veces sonó el bombo: el gatito salta */
+    volatile uint8_t toques[N_PISTAS], altura[N_PISTAS];    /* cuántas veces sonó cada pista y con qué nota: la banda salta */
     volatile uint8_t nivel[N_PISTAS];   /* cuánto suena cada pista, 0..255, para el mezclador */
     volatile float lfo[N_NOTAS];        /* dónde va el LFO de cada pista, -1..1 */
 } estado_t;
@@ -66,7 +68,9 @@ extern volatile uint8_t osci_i;
 extern volatile uint8_t grabando;       /* REC: el arpegiador también escribe */
 
 void motor_inicio(void);
-void tema_de_fabrica(void);
+#define N_DEMOS 5
+extern const char *const NOMBRE_DEMO[N_DEMOS];
+void tema_demo(tema_t *d, int k);       /* una canción de fábrica; k = -1: vacía, para empezar de cero */
 int tema_valido(const tema_t *t);
 void poner_sonido(int n, int sonido);   /* n: pista de notas 0..2; trae la envolvente y el filtro de ese sonido */
 int en_escala(int nota);                /* la lleva a la nota de la escala más cercana, hacia abajo */
