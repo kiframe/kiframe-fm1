@@ -1,0 +1,38 @@
+# SEL: silenciar y volver a prender no borra nada, y la grilla lo muestra también parado
+wait 200
+expect llenos 24
+tap SEL
+shot mudo-0.ppm
+tap PLAY
+wait 600
+tapkey b0
+tapkey b1
+tapkey b2
+tapkey b3
+tapkey b4
+tapkey b5
+tapkey b6
+tapkey b7
+tapkey b8
+expect mudas 511
+wait 500
+tap PLAY
+wait 1500
+shot mudo-1.ppm
+tapkey b0
+tapkey b1
+tapkey b2
+tapkey b3
+tapkey b4
+tapkey b5
+tapkey b6
+tapkey b7
+tapkey b8
+expect mudas 0
+expect llenos 24
+wait 1500
+shot mudo-2.ppm
+tap PLAY
+wait 1200
+expect bombos >2
+shot mudo-3.ppm

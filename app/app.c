@@ -127,6 +127,7 @@ static int leer(const perilla_t *k)
     default: return es_nota() ? tema.pat[tema.patron].n[ui.np][ui.paso] : -1;
     }
 }
+static void silenciar(int p);
 static void mover(const perilla_t *k, int32_t e)
 {
     int v = leer(k), nuevo = clamp(v + (k->max > 20 && k->donde != 'A' ? e * 2 : e), 0, k->max);
@@ -136,7 +137,7 @@ static void mover(const perilla_t *k, int32_t e)
     case 'N': ((uint8_t *)&tema.nt[ui.np])[k->lugar] = (uint8_t)nuevo; break;
     case 'D': ((uint8_t *)&tema.gp[ui.pista])[k->lugar] = (uint8_t)nuevo; break;
     case 'E': *atributo() = (uint8_t)((*atributo() & ~(3 << k->lugar)) | nuevo << k->lugar); break;
-    case 'M': tema.mudas = (uint16_t)(tema.mudas ^ 1u << ui.pista); break;
+    case 'M': silenciar(ui.pista); break;
     default:
         nuevo = clamp(nuevo, 24, 108);
         if (tema.escala) { int d = e > 0 ? 1 : -1, q = nuevo; while (en_escala(q) != q && q > 24 && q < 108) q += d; nuevo = q; }
@@ -181,6 +182,14 @@ static void accion(int i)                       /* GLO: las teclas blancas 9 a 1
     ui.sucio = ui.sec = ui.med = 1;
 }
 
+static void silenciar(int p)                    /* prende o apaga una pista; avisa cómo quedó, y si no tiene ningún paso */
+{
+    int i, pasos = 0;
+    tema.mudas = (uint16_t)(tema.mudas ^ 1u << p);
+    for (i = 0; i < PASOS; i++) pasos |= PASO_VEL(tema.pat[tema.patron].a[p][i]);
+    app_say(PISTA[p], tema.mudas >> p & 1 ? "OFF" : pasos ? "ON" : "EMPTY");
+    ui.sucio = ui.per = ui.sec = ui.med = 1;
+}
 static void tecla_abajo(uint32_t k)
 {
     int32_t i, b = -1, n = -1;
@@ -203,7 +212,7 @@ static void tecla_abajo(uint32_t k)
         ui.paso = (uint8_t)b; ui.per = ui.sec = 1;
         return;
     case PG_SEL:
-        if (n >= 0) { if (n < N_PISTAS) { tema.mudas = (uint16_t)(tema.mudas ^ 1u << n); ui.sucio = 1; ui.per = 1; } return; }
+        if (n >= 0) { if (n < N_PISTAS) silenciar(n); return; }
         if (b < N_PISTAS) { elegir_pista(b); if (b < N_GOLPES) tocar_golpe(b, 110); }
         return;
     case PG_GLO:
@@ -573,7 +582,7 @@ static void dibujar_secuencia(void)
             uint8_t a = q->a[f][p];
             int32_t v = PASO_VEL(a), x = 24 + p * 12 + (p / 4) * 4;
             int aqui = estado.sonando && estado.paso == p;
-            uint16_t c = v ? (aqui ? K_BLANCO : mudo ? K_LINEA2 : mia || f >= N_GOLPES ? (v > 1 ? K_LIMA : K_LIMA2) : v > 1 ? K_GRIS : K_LINEA2)
+            uint16_t c = v ? (mudo ? RGB(150, 56, 40) : aqui ? K_BLANCO : mia || f >= N_GOLPES ? (v > 1 ? K_LIMA : K_LIMA2) : v > 1 ? K_GRIS : K_LINEA2)
                            : aqui ? (mia ? K_CORAL : RGB(96, 34, 24)) : mia ? K_LINEA2 : K_LINEA;
             cv_rect(x, y, 10, 6, c);
             if (v && PASO_REP(a)) cv_rect(x + 5, y, 1, 6, K_NEGRO);
