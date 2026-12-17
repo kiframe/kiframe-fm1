@@ -9,5 +9,6 @@
   "color": "#E6FF00",
   "sounds": "none",
   "play": "https://kiframe.github.io/kiframe-fm1/emu/",
-  "cheat": "https://kiframe.github.io/kiframe-fm1/manual/"
+  "cheat": "https://kiframe.github.io/kiframe-fm1/manual/",
+  "verify": "hub-be8fa6cc"
 }
