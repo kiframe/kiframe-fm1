@@ -8,7 +8,7 @@ enum { P_KICK, P_SNARE, P_HAT, P_NOTA, N_PISTAS };
 enum { VIVO, SEC, N_BUSES };            /* lo que tocás con las teclas, y la pista de notas */
 #define PASOS 16
 #define N_VOCES 8
-#define SR 44100.0f
+#define FREC 44100.0f
 #define BPM_MIN 60
 #define BPM_MAX 200
 

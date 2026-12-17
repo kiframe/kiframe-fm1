@@ -107,7 +107,7 @@ static inline float onda(int o, float f, float inc)
 }
 static inline float hz_de(float nota) { return 440.0f * fm_exp2f((nota - 69.0f) / 12.0f); }
 static inline float corte_hz(float v) { return 60.0f * fm_exp2f(v * .0838f); }   /* 0..100 → 60 Hz .. 20 kHz */
-static inline float caida(float seg) { return fm_expf(-6.9f / (seg * SR)); }       /* llega a -60 dB en «seg» */
+static inline float caida(float seg) { return fm_expf(-6.9f / (seg * FREC)); }       /* llega a -60 dB en «seg» */
 
 static void tocar(int nota, int vel, int bus, int32_t dura)
 {
@@ -122,7 +122,7 @@ static void tocar(int nota, int vel, int bus, int32_t dura)
     if (!z->viva) { z->env = 0; z->f1 = 0; z->f2 = .37f; }   /* robada: sigue desde donde estaba, sin clic */
     z->viva = 1; z->etapa = 0; z->bus = (uint8_t)bus; z->snd = tema.sonido[bus];
     z->nota = (int16_t)nota; z->edad = reloj_voz++; z->queda = dura; z->vel = (float)vel / 127.0f;
-    z->inc1 = fm_minf(hz_de((float)(nota + 12 * s->oct)) / SR, .45f) * .998f;
+    z->inc1 = fm_minf(hz_de((float)(nota + 12 * s->oct)) / FREC, .45f) * .998f;
     z->inc2 = z->inc1 * 1.004f;         /* dos ondas apenas desafinadas, una para cada lado: más gordo */
 }
 void nota_on_audio(int nota, int vel) { tocar(nota, vel, VIVO, -1); }
@@ -141,7 +141,7 @@ static void golpear(int p)
     else if (p == P_HAT) hat.env = .20f;
 }
 
-static float largo_paso(void) { return SR * 15.0f / (float)tema.bpm; }
+static float largo_paso(void) { return FREC * 15.0f / (float)tema.bpm; }
 
 static void tocar_paso(int p)
 {
@@ -190,7 +190,7 @@ static void trozo(int32_t *lr, uint32_t n, float ganancia)
         if (!z->viva) continue;
         vivas++;
         if (z->queda >= 0 && (z->queda -= (int32_t)n) <= 0) { z->queda = -1; z->etapa = 2; }
-        sube = 1.0f / (s->at * SR); kc = caida(s->cae * 2.0f); ks = caida(s->suelta);
+        sube = 1.0f / (s->at * FREC); kc = caida(s->cae * 2.0f); ks = caida(s->suelta);
         for (i = 0; i < n; i++) {
             if (z->etapa == 0) { z->env += sube; if (z->env >= 1.0f) { z->env = 1.0f; z->etapa = 1; } }
             else if (z->etapa == 1) z->env = s->sos + (z->env - s->sos) * kc;
@@ -207,7 +207,7 @@ static void trozo(int32_t *lr, uint32_t n, float ganancia)
         filtro_t *f = &fil[b];
         float g, k = 2.0f - 1.88f * (float)tema.res / 100.0f, a1, a2, a3, comp = 1.0f - .35f * (float)tema.res / 100.0f;
         f->g += ((float)tema.corte[b] - f->g) * .06f;
-        g = fm_tanf(FM_PI * fm_minf(corte_hz(f->g), 18000.0f) / SR);
+        g = fm_tanf(FM_PI * fm_minf(corte_hz(f->g), 18000.0f) / FREC);
         a1 = 1.0f / (1.0f + g * (g + k)); a2 = g * a1; a3 = g * a2;
         for (i = 0; i < n; i++) {
             float v3 = bus[b][i] - f->ic2, v1 = a1 * f->ic1 + a2 * v3, v2 = f->ic2 + a2 * f->ic1 + a3 * v3;
@@ -217,14 +217,14 @@ static void trozo(int32_t *lr, uint32_t n, float ganancia)
     }
     /* batería: bombo PUNCH (140 → 42 Hz), caja (ruido sin graves + un golpe de cuerpo) y hat cerrado */
     {
-        float kh = fm_expf(-1.0f / (.045f * SR)), kb = caida(.32f), kc = caida(.17f), kq = caida(.11f), kt = caida(.055f);
+        float kh = fm_expf(-1.0f / (.045f * FREC)), kb = caida(.32f), kc = caida(.17f), kq = caida(.11f), kt = caida(.055f);
         for (i = 0; i < n; i++) {
             float r = ruido(), x, y;
             bombo.hz = 42.0f + (bombo.hz - 42.0f) * kh;
-            bombo.fase += bombo.hz / SR; if (bombo.fase >= 1.0f) bombo.fase -= 1.0f;
+            bombo.fase += bombo.hz / FREC; if (bombo.fase >= 1.0f) bombo.fase -= 1.0f;
             x = seno(bombo.fase) * bombo.env; bombo.env *= kb;
             caja.lp1 += (r - caja.lp1) * .157f; y = r - caja.lp1;                 /* pasa altos ~1200 Hz */
-            caja.fase += 190.0f / SR; if (caja.fase >= 1.0f) caja.fase -= 1.0f;
+            caja.fase += 190.0f / FREC; if (caja.fase >= 1.0f) caja.fase -= 1.0f;
             x += y * caja.env + seno(caja.fase) * caja.cuerpo; caja.env *= kc; caja.cuerpo *= kq;
             hat.lp1 += (r - hat.lp1) * .63f; y = r - hat.lp1;                     /* dos pasa altos ~7 kHz */
             hat.lp2 += (y - hat.lp2) * .63f; y -= hat.lp2;
@@ -234,7 +234,7 @@ static void trozo(int32_t *lr, uint32_t n, float ganancia)
     }
     /* eco de lado a lado a 3/4 de negra, y la mezcla */
     {
-        float largo = fm_minf(SR * 45.0f / (float)tema.bpm, (float)(ECO_MAX - 4u));
+        float largo = fm_minf(FREC * 45.0f / (float)tema.bpm, (float)(ECO_MAX - 4u));
         float env = (float)tema.eco / 100.0f * .8f, rep = (float)tema.repite / 100.0f * .88f;
         for (i = 0; i < n; i++) {
             float seco = bus[VIVO][i] + bus[SEC][i], pos, fr, dl, dr, l, r;
@@ -316,5 +316,5 @@ void motor_inicio(void)
     int i;
     for (i = 0; i <= 512; i++) seno_t[i] = fm_sinf((float)i * FM_TWO_PI / 512.0f);
     for (i = 0; i < N_BUSES; i++) fil[i].g = (float)tema.corte[i];
-    eco_largo = SR * 45.0f / (float)tema.bpm;
+    eco_largo = FREC * 45.0f / (float)tema.bpm;
 }

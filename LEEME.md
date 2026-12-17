@@ -29,5 +29,4 @@ compiló para el aparato ni se instaló en ninguno.
 ## Falta antes de instalarlo
 
 1. Compilarlo con fm1-base (el compilador de JieLi, en Docker o Podman) y medir cuánto procesador usa.
-2. Un `id_prefix` propio en `fm1.toml`.
-3. Saber qué chip de memoria trae el FM-1 (Puya o UC25HQ80) y hacer antes una copia completa de su memoria.
+2. Saber qué chip de memoria trae el FM-1 (Puya o UC25HQ80) y hacer antes una copia completa de su memoria.
