@@ -1,7 +1,7 @@
 # Kiframe Synth para el M-VAVE FM-1
 
-El synth de kiframe.xyz reescrito en C para el FM-1. La versión 1 corre en un FM-1 (instalada el 17 de diciembre de 2026);
-la **versión 2** está probada en el simulador de la Mac y compilada, todavía sin instalar.
+El synth de kiframe.xyz reescrito en C para el FM-1. La **versión 2** corre en un FM-1 desde el 17 de
+diciembre de 2026.
 
 - `app/motor.c`: el sonido: 10 voces, 16 sonidos, 6 pistas de batería y 3 de notas, 8 patrones, arpegiador y efectos.
 - `app/app.c`, `app/dibujo.h`: controles y pantalla de 240x240.
@@ -50,5 +50,5 @@ Las tipografías necesitan FriBidi (`brew install fribidi`, o una copia de `libf
 
 ## Falta
 
-1. Instalar la versión 2 en el FM-1 y mirar el procesador en GLO con todo sonando. Si no llega, el motor quita voces solo.
+1. Mirar el procesador en GLO con todo sonando. Si no llega, el motor quita voces solo.
 2. Para publicarlo: licencia, web, repo y captura en `fm1.toml`.
