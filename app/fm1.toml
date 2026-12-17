@@ -7,6 +7,7 @@ usb_product = "Kiframe Synth"
 o2 = ["motor.c"]
 words = "words.tsv"
 ble = false
+headphones = true              # el enchufe de auriculares: sin nada enchufado, el parlante pide otra mezcla
 lcd_panel = true               # la pantalla de los FM-1 nuevos (UC25HQ80): sin esto, colores lavados o en blanco
 author = "Kiframe"
 licence = "MPL-2.0"

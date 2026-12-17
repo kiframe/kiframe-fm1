@@ -96,7 +96,9 @@ A song has eight patterns, A to H. Press GLO:
 - White keys 1 to 8 choose the pattern. 9 copies it, 10 pastes, 11 clears, 12 makes a random one and 13 undoes.
 - Black keys 1 to 8 put a pattern in the chain or take it out. The chain plays from A to H.
 
-GLO also shows how much of the processor is in use. If a song asks for too much, fewer notes sound at once.
+GLO also shows how much of the processor is in use (CPU), how many times the sound came late (DROPS: it should stay at
+0) and the battery. The battery is also at the top, next to the BPM, when the name leaves room; it turns lime while USB
+powers the FM-1. If a song asks for too much, fewer notes sound at once.
 
 ![The GLO page: patterns A to H and the key shortcuts](img/patterns.png "GLO: patterns")
 
@@ -111,7 +113,9 @@ sound card.
 
 ## 7. Good to know
 
-- The FM-1's speaker is small. Use headphones or a cable to hear the bass and the kick.
+- The FM-1's speaker is small, and the deepest bass only makes it sound distorted. On the speaker the firmware leaves
+  out what's below 150 Hz; plug in headphones or a cable and the bass and the kick come back in full. A USB recording
+  made with nothing in the jack comes without that bass too.
 - Songs and projects from other firmwares don't open here.
 - It works with the [FM-1 Screen Reader](https://github.com/charlesvestal/fm1-reader): the page, the track, the sound
   and the knob you move are spoken by your computer.

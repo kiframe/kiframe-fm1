@@ -60,11 +60,11 @@ static const pieza_t PIEZAS[N_GOLPES][N_KITS] = {
     {{270, 185, .020f, .42f, .13f, 1.3f, .78f, .19f, 11000, 1200, 0}, {420, 260, .015f, .22f, .06f, 1.2f, .94f, .10f, 6500, 1900, 0},
      {1750, 1680, .010f, .42f, .045f, 2.5f, .13f, .02f, 9000, 2500, 0}, {210, 150, .030f, .46f, .17f, 3.0f, .60f, .24f, 4200, 600, 0}},
     {{0, 0, .01f, 0, .01f, 1, 1.20f, .22f, 3800, 900, 1}, {0, 0, .01f, 0, .01f, 1, 1.07f, .09f, 7000, 2200, 1},
-     {0, 0, .01f, 0, .01f, 1, .53f, 1.6f, 15000, 3500, 0}, {0, 0, .01f, 0, .01f, 1, .76f, .45f, 5000, 300, 0}},
-    {{0, 0, .01f, 0, .01f, 1, 1.77f, .055f, 18000, 7000, 0}, {0, 0, .01f, 0, .01f, 1, 1.95f, .025f, 18000, 9000, 0},
-     {0, 0, .01f, 0, .01f, 1, 1.70f, .11f, 9000, 4200, 0}, {5400, 5200, .01f, .10f, .05f, 5.0f, 1.06f, .06f, 18000, 7500, 0}},
-    {{0, 0, .01f, 0, .01f, 1, 1.18f, .34f, 18000, 6500, 0}, {4100, 4080, .01f, .07f, .9f, 4.0f, .56f, .70f, 18000, 7500, 0},
-     {0, 0, .01f, 0, .01f, 1, 1.13f, .75f, 18000, 8500, 0}, {0, 0, .01f, 0, .01f, 1, 1.18f, .55f, 8000, 3000, 0}},
+     {0, 0, .01f, 0, .01f, 1, .53f, 1.6f, 10000, 3500, 0}, {0, 0, .01f, 0, .01f, 1, .76f, .45f, 5000, 300, 0}},
+    {{0, 0, .01f, 0, .01f, 1, 1.77f, .055f, 10000, 7000, 0}, {0, 0, .01f, 0, .01f, 1, 1.95f, .025f, 10000, 9000, 0},
+     {0, 0, .01f, 0, .01f, 1, 1.70f, .11f, 9000, 4200, 0}, {5400, 5200, .01f, .10f, .05f, 5.0f, 1.06f, .06f, 10000, 7500, 0}},
+    {{0, 0, .01f, 0, .01f, 1, 1.18f, .34f, 10000, 6500, 0}, {4100, 4080, .01f, .07f, .9f, 4.0f, .56f, .70f, 10000, 7500, 0},
+     {0, 0, .01f, 0, .01f, 1, 1.13f, .75f, 10000, 8500, 0}, {0, 0, .01f, 0, .01f, 1, 1.18f, .55f, 8000, 3000, 0}},
     {{230, 110, .070f, .75f, .42f, 1.6f, .08f, .02f, 4000, 800, 0}, {420, 310, .020f, .70f, .20f, 1.3f, .10f, .008f, 6000, 1500, 0},
      {2400, 90, .045f, .55f, .28f, 1.8f, 0, .01f, 5000, 1000, 0}, {880, 880, .010f, .50f, .09f, 1.1f, 0, .01f, 5000, 1000, 0}},
 };
@@ -86,9 +86,12 @@ static voz_t voz[N_VOCES];
 static uint32_t reloj_voz;
 static uint32_t limite = N_VOCES, alivio;
 
-typedef struct { float fase, hz, env, envr, l, h1, h2, vel, baja, kt, kr, sube; uint8_t p; uint32_t t; } tambor_t;
+typedef struct { float fase, hz, env, envr, l, l2, h1, h2, vel, baja, kt, kr, sube, ult, cola; uint8_t p; uint32_t t; } tambor_t;
+#define SIN_CLIC .9945f                 /* lo que queda del golpe anterior se apaga en unos 4 ms, no de un saque */
 static tambor_t tam[N_GOLPES];
 static float duck;
+volatile uint8_t motor_parlante;
+static float par_k, par_l1, par_l2, par_r1, par_r2;     /* cuánto de la mezcla del parlante (sin saltos) y sus dos filtros por lado */
 
 static float lfo_f[N_NOTAS], lfo_az[N_NOTAS], gl[N_PISTAS], gr[N_PISTAS], ultimo_tono[N_NOTAS];
 static int16_t eco_l[ECO_MAX] PLAT_POOL, eco_r[ECO_MAX] PLAT_POOL;
@@ -220,12 +223,13 @@ void golpe_audio(int p, int vel)
     const golpe_t *g = &tema.gp[p];
     const pieza_t *z = &PIEZAS[p][g->kit];
     float tono = fm_exp2f(((float)g->tono - 50.0f) / 50.0f), largo = fm_exp2f(((float)g->largo - 50.0f) / 25.0f);
+    d->cola += d->ult; d->ult = 0;      /* si todavía sonaba, el golpe nuevo arranca encima de lo que quedaba: sin clic */
     d->p = g->kit; d->vel = (float)vel / 127.0f; d->t = 0; d->fase = 0;
     d->hz = z->f0 * tono; d->sube = z->f1 * tono;
     d->baja = fm_expf(-1.0f / (z->baja * FREC));
     d->kt = caida(z->dt * largo); d->kr = caida(z->dr * largo);
     d->env = z->at; d->envr = z->ar;
-    if (p == P_HAT) tam[P_OPEN].env *= .05f, tam[P_OPEN].envr *= .05f;   /* el cerrado corta al abierto */
+    if (p == P_HAT) tam[P_OPEN].kt = tam[P_OPEN].kr = .9945f;   /* el cerrado corta al abierto, en unos milisegundos */
     estado.toques[p]++;
     if (p == P_KICK) { duck = 1.0f; estado.bombos++; }
 }
@@ -499,7 +503,7 @@ static void tambor(int p, float *d, uint32_t n)
     float ka = 1.0f - fm_expf(-FM_TWO_PI * z->agudo / FREC), kg = 1.0f - fm_expf(-FM_TWO_PI * z->grave / FREC), norma = 1.0f / fm_tanhf(z->duro);
     uint32_t i;
     for (i = 0; i < n; i++) {
-        float y = 0, r;
+        float y = 0, r, x;
         if (t->env > .0004f) {
             t->hz = t->sube + (t->hz - t->sube) * t->baja;
             t->fase += t->hz / FREC; if (t->fase >= 1.0f) t->fase -= 1.0f;
@@ -510,14 +514,16 @@ static void tambor(int p, float *d, uint32_t n)
             float e = t->envr;
             if (z->palmas && t->t < 1300u) e *= 1.0f - (float)(t->t % 430u) * .0021f;   /* palmas: tres golpecitos seguidos */
             r = ruido();
-            t->l += (r - t->l) * ka; r = t->l;
+            x = (r + t->l2) * .5f; t->l2 = r;      /* el promedio de dos seguidas apaga lo más agudo: sin chillido metálico */
+            t->l += (x - t->l) * ka; r = t->l;
             t->h1 += (r - t->h1) * kg; r -= t->h1;
             t->h2 += (r - t->h2) * kg; r -= t->h2;
             y += r * e;
             if (!z->palmas || t->t >= 860u) t->envr *= t->kr;
         }
         t->t++;
-        d[i] = y * t->vel;
+        y = y * t->vel + t->cola; t->cola *= SIN_CLIC;
+        d[i] = t->ult = y;
     }
 }
 
@@ -581,7 +587,8 @@ static void trozo(int32_t *lr, uint32_t n, float ganancia)
             env_e = uno(q->eco) * .85f; env_r = uno(q->rev) * .8f;
         } else {
             const golpe_t *q = &tema.gp[t];
-            if (tam[t].env > .0004f || tam[t].envr > .0004f) { tambor(t, d, n); activa = 1; }
+            if (tam[t].env > .0004f || tam[t].envr > .0004f || fm_fabsf(tam[t].cola) > .0004f) { tambor(t, d, n); activa = 1; }
+            else tam[t].ult = tam[t].cola = 0;
             vol = uno(q->vol) * 1.25f; pan = uno(q->pan); env_r = uno(q->rev) * .8f;
         }
         pan = fm_clampf(pan, 0, 1.0f);
@@ -678,6 +685,15 @@ static void trozo(int32_t *lr, uint32_t n, float ganancia)
         for (i = 0; i < n; i++) {
             float l, r;
             c0 += c1;
+            /* parlante: los graves que no puede mover solo lo ensucian. Dos filtros a 150 Hz se los sacan, y 1,5 dB menos le dan aire */
+            par_k += ((motor_parlante ? 1.0f : 0.0f) - par_k) * .0005f;
+            if (par_k > .001f) {
+                const float kp = .02114f;      /* 1 - e^(-2π·150/44100) */
+                float hl, hr;
+                par_l1 += (nl[i] - par_l1) * kp; hl = nl[i] - par_l1; par_l2 += (hl - par_l2) * kp; hl -= par_l2;
+                par_r1 += (nr[i] - par_r1) * kp; hr = nr[i] - par_r1; par_r2 += (hr - par_r2) * kp; hr -= par_r2;
+                nl[i] += (hl * .85f - nl[i]) * par_k; nr[i] += (hr * .85f - nr[i]) * par_k;
+            }
             gan += (ganancia - gan) * .004f;                                      /* MASTER sin saltos */
             l = fm_tanhf(nl[i] * c0 * 1.05f); r = fm_tanhf(nr[i] * c0 * 1.05f);   /* satura suave, nunca recorta */
             lr[2u * i] = (int32_t)(l * gan * 8000000.0f);

@@ -43,6 +43,10 @@ int32_t plat_enc(int r) { int32_t v = enc[r]; enc[r] = 0; return v; }
 uint32_t plat_master(void) { return master; }
 void plat_leds(uint32_t b, uint32_t k) { leds_b = b; leds_k = k; }
 uint32_t plat_cpu_pct(void) { return 0; }        /* en la Mac no se mide */
+uint32_t plat_xruns(void) { return 0; }
+static int enchufe = -1;
+int plat_headphones(void) { return enchufe; }       /* el guion lo cambia con «jack 0» (parlante) o «jack 1» */
+int plat_battery(void) { return 2; }              /* dos rayas, para ver el dibujo */
 void plat_glow(int on) { (void)on; }
 void plat_midi_out(uint32_t p) { (void)p; midi_sal++; }
 int plat_midi_in(uint32_t *p, int *q) { if (midi_r == midi_w) return 0; *p = midi_cola[midi_r++ & 63u]; if (q) *q = PORT_USB; return 1; }
@@ -107,6 +111,7 @@ int main(int ac, char **av)
         else if (!strcmp(c, "wavstop")) { wav_cab(); fclose(wav); wav = 0; if (video) { fclose(video); video = 0; } }
         else if (!strcmp(c, "reboot")) { memset(&tema, 0, sizeof tema); memset(&ui, 0, sizeof ui); app_panic(); bloque(); app_init(); app_ui_init(); }
         else if (!strcmp(c, "pico0")) pico = 0;
+        else if (!strcmp(c, "jack")) enchufe = atoi(a);
         else if (!strcmp(c, "expect")) {
             int v; int q = atoi(b + (b[0] == '<' || b[0] == '>'));
             if (!strcmp(a, "pico")) v = pico * 100 / 8388607; else if (!strcmp(a, "midi_out")) v = (int)midi_sal;

@@ -442,6 +442,16 @@ void app_input_only(void) { controles(); }
 static const char *const TITULO[N_PG] = {0, 0, "FX", "ENV", "LFO", "ARP", "MIX", "EDIT", "GLO", "SONGS"};
 static const uint8_t DOS[N_PG] = {0, 0, 1, 1, 0, 1, 0, 0, 0, 0};
 
+/* la batería: tres rayas; con el USB enchufado, en lima. Sin dato (el emulador), nada. Arriba solo si entra; en GLO, siempre */
+static void pila(int32_t x, int32_t y, int32_t libre)
+{
+    int b = plat_battery(), i;
+    if (b < 0 || x < libre) return;
+    cv_rect(x, y, 16, 10, b == 4 ? K_LIMA : K_GRIS); cv_rect(x + 1, y + 1, 14, 8, K_NEGRO); cv_rect(x + 16, y + 3, 2, 4, b == 4 ? K_LIMA : K_GRIS);
+    for (i = 0; i < (b == 4 ? 3 : b); i++) cv_rect(x + 2 + i * 4, y + 2, 3, 6, b == 4 ? K_LIMA : b <= 1 ? K_CORAL : K_BLANCO);
+    if (b == 0) cv_rect(x + 2, y + 2, 2, 6, K_CORAL);
+}
+
 static void dibujar_cabecera(void)
 {
     char t[8];
@@ -454,6 +464,7 @@ static void dibujar_cabecera(void)
     if (DOS[ui.pg]) for (i = 0; i < 2; i++) punto(x + 10, 10 + i * 12, 6, i == ui.sub ? K_LIMA : K_LINEA2);
     numero(tema.bpm, t);
     letras(230 - ancho(t, 3), 6, t, 3, 2, K_BLANCO);
+    pila(230 - ancho(t, 3) - 26, 12, x + (DOS[ui.pg] ? 26 : 8));
     if (ui.pg == PG_HOME || ui.pg == PG_GLO || ui.pg == PG_FX || ui.pg == PG_SONG) {
         letras(230 - ancho("BPM", 2), 31, "BPM", 2, 2, K_GRIS);
         t[0] = (char)('A' + tema.patron); t[1] = 0;
@@ -644,7 +655,10 @@ static void centro_patrones(uint32_t ahora)
     copiar(s, "CPU ", 12); numero((int32_t)plat_cpu_pct(), s + 4);
     for (i = 0; s[i]; i++) {}
     s[i] = '%'; s[i + 1] = 0;
-    letras(150, 50, s, 1, 1, K_BLANCO);
+    letras(150, 45, s, 1, 1, K_BLANCO);
+    pila(124, 43, 0);
+    copiar(s, "DROPS ", 12); numero((int32_t)plat_xruns(), s + 6);     /* las veces que el sonido no llegó a tiempo: tendría que ser 0 */
+    letras(150, 57, s, 1, 1, plat_xruns() ? K_CORAL : K_GRIS);
 }
 
 static void centro_canciones(uint32_t ahora)    /* arriba las 8 tuyas, abajo las de fábrica y la nueva; el marco blanco es SELECT */
@@ -851,6 +865,8 @@ void app_frame(void)
     if (tema.patron != patron_visto) { patron_visto = tema.patron; ui.cab = ui.sec = ui.per = 1; }
     for (i = 0; i < 4u; i++) if (ahora < ui.tocada[i]) viva |= 1u << i;
     if (viva != viva_antes) { viva_antes = viva; ui.per = 1; }
+    motor_parlante = plat_headphones() == 0;      /* sin auriculares: el parlante (-1, sin dato: como con auriculares) */
+    { static int pila_antes = -2; int b = plat_battery(); if (b != pila_antes) { pila_antes = b; ui.cab = 1; } }
     if (ui.cab) { ui.cab = 0; dibujar_cabecera(); }
     if ((ui.pg == PG_HOME && ui.banda) != en_banda) { en_banda ^= 1u; lcd_fill(0, 46, 240, 148, K_NEGRO); centro_t = 0; }
     if (en_banda) ui.sec = 0;

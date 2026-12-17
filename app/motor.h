@@ -89,5 +89,6 @@ void nota_off_audio(int pista, int nota);
 void golpe_audio(int pista, int vel);
 void motor_render(int32_t *lr, uint32_t n, float ganancia);
 void motor_aligerar(void);              /* el procesador no llega: menos voces por un rato */
+extern volatile uint8_t motor_parlante; /* 1: suena por el parlante chico (sin auriculares): sin los graves que no puede mover */
 /* para grabar en vivo: en qué paso cae lo que acabás de tocar; lo marca para que no suene dos veces */
 int paso_para_grabar(int pista);
