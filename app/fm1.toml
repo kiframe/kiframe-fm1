@@ -1,0 +1,10 @@
+# Datos para compilar con fm1-base (base/fm1-base/tools/build.py). Todavía no se compiló para el aparato.
+name = "KIFRAME"
+id_prefix = "FM-1_11"          # PROVISORIO (es el de la plantilla): elegir uno propio antes de instalar o publicar
+usb_manufacturer = "Kiframe"
+usb_product = "Kiframe Synth"
+o2 = ["motor.c"]
+ble = false
+author = "Kiframe"
+description = "The synth from kiframe.xyz as a firmware for the FM-1: four sounds, drums, a 16-step sequencer, filter and echo, and a cat that sleeps until you press PLAY."
+tags = ["synth"]
