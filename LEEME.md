@@ -34,8 +34,8 @@ dice abajo la pantalla. PLAY arranca y para; REC graba lo que tocás (con PLAY a
 | FX otra vez | | Tiempo del eco, repeticiones, tamaño de la sala, FREEZE | Notas |
 | SEL | Mezclador | Volumen, paneo, sala, mudo | Blancas 1 a 9: pista. Negras: silenciar |
 | GLO | Patrones | Escala, tónica, swing, pump | Blancas 1 a 8: patrón A a H. 9 copiar, 10 pegar, 11 borrar, 12 azar, 13 deshacer. Negras 1 a 8: cadena |
-| SAVE | Canciones | Igual que HOME | Blancas 1 a 8: abrir. Negras 1 a 8: guardar ahí. 9 a 13: GATITO, HOUSE, ACID, LOFI, DREAM. 14: nueva |
-| SAVE otra vez | Guarda la que suena en su lugar (si es nueva, en el primero libre) | | |
+| SAVE | Canciones: SELECT elige, PLAY abre y arranca | Igual que HOME | Blancas 1 a 8: abrir. Negras 1 a 8: guardar ahí. 9 a 13: GATITO, HOUSE, ACID, LOFI, DREAM. 14: nueva |
+| SAVE otra vez | Guarda donde está SELECT (en una de fábrica o nueva, en el primer lugar libre) | | |
 
 Lo que pisaría algo (guardar sobre otra canción, abrir con cambios sin guardar) avisa AGAIN? y pide el mismo toque otra vez.
 Al prender, vuelve la última canción guardada. Se puede cambiar de canción sin parar la música.

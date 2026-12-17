@@ -1,6 +1,6 @@
 # Ocho canciones: guardar, abrir, pisar con dos toques, las de fábrica, la nueva, y que al prender vuelva la última
 wait 200
-expect cancion 255
+expect cancion 9
 tap SAVE
 expect pagina 90
 shot can-1.ppm
@@ -12,7 +12,7 @@ expect bpm_de1 112
 tap SAVE
 tapkey w8
 expect bpm 118
-expect cancion 255
+expect cancion 8
 tapkey b2
 expect cancion 2
 expect bpm_de3 118
@@ -75,3 +75,47 @@ wait 300
 shot banda-5.ppm
 tap PLAY
 expect pico <100
+# con SELECT y PLAY
+tap SAVE
+expect cursor 10
+turn SELECT -20
+expect cursor 0
+tap PLAY
+expect cancion 0
+expect sonando 1
+expect bpm 112
+wait 900
+shot can-3.ppm
+turn SELECT 4
+wait 1300
+shot can-4.ppm
+tap PLAY
+expect cancion 0
+expect sonando 1
+wait 2600
+# vacía: SAVE guarda ahí, y vuelve a tocar
+tap SAVE
+expect cancion 4
+expect bpm_de5 112
+expect pagina 0
+tap SAVE
+turn SELECT 20
+expect cursor 13
+turn SELECT -5
+wait 1300
+shot can-5.ppm
+tap PLAY
+expect bpm 118
+expect sonando 1
+tap PLAY
+expect sonando 0
+# guardar encima de otra con el cursor también pide dos toques
+turn SELECT -20
+tap SAVE
+expect bpm_de1 112
+expect pagina 90
+wait 1300
+shot can-6.ppm
+tap SAVE
+expect bpm_de1 118
+expect pagina 0

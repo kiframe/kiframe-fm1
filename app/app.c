@@ -2,7 +2,7 @@
  *   SELECT elige la pista · PRESET su sonido (o su kit) · ALGO el BPM · K1..K4 lo que dice la pantalla
  *   HOME  tocar            SEQ  los 16 pasos, en las 16 teclas blancas      EDIT  fuerza, repeticiones y probabilidad
  *   FX ENV LFO ARP GLO     una página cada uno; con otro toque, la segunda  SEL   el mezclador
- *   HOME otra vez         la banda: cada pista, su animalito       SAVE  las canciones; otra vez, guarda la que suena
+ *   HOME otra vez         la banda: cada pista, su animalito       SAVE  las canciones: SELECT elige, PLAY abre, SAVE guarda
  *   PLAY · REC (con PLAY andando, lo que tocás queda en la pista) · OCT- / OCT+ */
 #include <stddef.h>
 #include "motor.h"
@@ -13,6 +13,7 @@ static const uint8_t BLANCAS[16] = PLAT_WHITE_KEYS, NEGRAS[11] = PLAT_BLACK_KEYS
 enum { PG_HOME, PG_SEQ, PG_FX, PG_ENV, PG_LFO, PG_ARP, PG_SEL, PG_EDIT, PG_GLO, PG_SONG, N_PG };
 #define N_CANCIONES 8
 #define NINGUNA 255
+#define LUGARES (N_CANCIONES + N_DEMOS + 1)     /* las 8 tuyas, las de fábrica y la nueva */
 
 static struct {
     uint32_t teclas, botones;
@@ -25,7 +26,7 @@ static struct {
     uint8_t cab, med, sec, per;                 /* qué parte hay que volver a dibujar */
     uint8_t hay_copia, hay_antes;
     uint8_t banda;                              /* HOME: 0 la onda, 1 los animalitos */
-    uint8_t cancion, bpm_de[N_CANCIONES];       /* en qué lugar está guardada la que suena; BPM de cada una, 0 = libre */
+    uint8_t cancion, cursor, bpm_de[N_CANCIONES];       /* la que suena (desde 8, de fábrica o nueva); dónde está SELECT; BPM, 0 = libre */
     uint8_t dudosa; uint32_t duda;              /* lo que pide un segundo toque, y hasta cuándo */
 } ui;
 static patron_t copia, antes;                   /* COPY / PASTE y UNDO */
@@ -78,8 +79,8 @@ void app_init(void)
 {
     uint32_t i;
     i = mirar_canciones();
-    if (i == NINGUNA || !leer_cancion(i)) { tema_demo(&otra, 1); i = NINGUNA; }
-    tema = otra; ui.cancion = (uint8_t)i;
+    if (i == NINGUNA || !leer_cancion(i)) { tema_demo(&otra, 1); i = N_CANCIONES + 1; }
+    tema = otra; ui.cancion = ui.cursor = (uint8_t)i;
     motor_inicio();
     ui.pista = P_N1;
     for (i = 0; i < N_NOTAS; i++) ui.ultima[i] = i == 1 ? 48 : 60;
@@ -193,6 +194,7 @@ static void ir_a(int pg, int dos)               /* otro toque en el mismo botón
     if (ui.pg != pg) { ui.pg = (uint8_t)pg; ui.sub = 0; }
     else if (dos) ui.sub ^= 1u;
     else { ui.pg = PG_HOME; ui.sub = 0; }
+    ui.cursor = ui.cancion;
     if ((pg == PG_ENV || pg == PG_LFO || pg == PG_ARP) && !es_nota()) elegir_pista(P_N1 + ui.np);
     soltar_todo(); todo();
 }
@@ -228,39 +230,40 @@ static int seguro(int que, const char *aviso)   /* lo que pisa algo pide el mism
 static void poner_cancion(int lugar)            /* la que está en «otra»; si suena, sigue sonando con la nueva */
 {
     soltar_todo();
-    tema = otra; estado.en_cola = 255; ui.cancion = (uint8_t)lugar; ui.sucio = 0; ui.hay_antes = 0;
+    tema = otra; estado.en_cola = 255; ui.cancion = ui.cursor = (uint8_t)lugar; ui.sucio = 0; ui.hay_antes = 0;
     todo();
 }
 static void guardar_cancion(int i)
 {
-    if (i == NINGUNA) for (i = 0; i < N_CANCIONES && ui.bpm_de[i]; i++) {}      /* nueva: al primer lugar libre */
+    if (i >= N_CANCIONES) for (i = 0; i < N_CANCIONES && ui.bpm_de[i]; i++) {}      /* nueva: al primer lugar libre */
     if (i >= N_CANCIONES) { app_say("FULL", "PICK ONE"); return; }
     tema.orden = (uint16_t)(orden_mayor + 1u);
     if (plat_store_save(objeto((uint32_t)i), &tema, sizeof tema) == 0) {
         char n[2] = {(char)('1' + i), 0};
-        orden_mayor = tema.orden; ui.bpm_de[i] = tema.bpm; ui.cancion = (uint8_t)i; ui.sucio = 0; ui.saludo = plat_ms() + 1500u;
+        orden_mayor = tema.orden; ui.bpm_de[i] = tema.bpm; ui.cancion = ui.cursor = (uint8_t)i; ui.sucio = 0; ui.saludo = plat_ms() + 1500u;
         app_say("SAVED", n);
     } else app_say("NOT SAVED", "");
     ui.cab = ui.per = 1;
 }
-static void tecla_cancion(int32_t b, int32_t n)
+static void guardar_en(int n)                   /* pisar otra canción pide dos toques */
+{
+    if (n >= N_CANCIONES || !ui.bpm_de[n] || n == ui.cancion || seguro(32 + n, "REPLACE")) guardar_cancion(n);
+}
+static int abrir_cancion(int b)                 /* 0..7 las tuyas, después las de fábrica y la nueva; 1 = abierta */
 {
     char s[2] = {(char)('1' + b), 0};
-    if (n >= 0) {                               /* negras: guardar ahí */
-        if (n < N_CANCIONES && (!ui.bpm_de[n] || n == ui.cancion || seguro(32 + n, "REPLACE"))) guardar_cancion(n);
-        return;
-    }
-    if (b > N_CANCIONES + N_DEMOS) return;
-    if (b < N_CANCIONES && !ui.bpm_de[b]) { app_say("EMPTY", s); return; }
-    if (ui.sucio && !seguro(b, "NOT SAVED")) return;
+    ui.cursor = (uint8_t)b;
+    if (b < N_CANCIONES && !ui.bpm_de[b]) { app_say("EMPTY", s); return 0; }
+    if (ui.sucio && !seguro(b, "NOT SAVED")) return 0;
     if (b < N_CANCIONES) {
-        if (!leer_cancion((uint32_t)b)) { app_say("CAN'T OPEN", ""); return; }
-        poner_cancion(b); app_say("SONG", s);
+        if (!leer_cancion((uint32_t)b)) { app_say("CAN'T OPEN", ""); return 0; }
+        app_say("SONG", s);
     } else {
-        b -= N_CANCIONES;
-        tema_demo(&otra, b < N_DEMOS ? (int)b : -1); poner_cancion(NINGUNA);
-        app_say(b < N_DEMOS ? NOMBRE_DEMO[b] : "NEW SONG", "");
+        tema_demo(&otra, b - N_CANCIONES < N_DEMOS ? b - N_CANCIONES : -1);
+        app_say(b - N_CANCIONES < N_DEMOS ? NOMBRE_DEMO[b - N_CANCIONES] : "NEW SONG", "");
     }
+    poner_cancion(b);
+    return 1;
 }
 
 static void tecla_abajo(uint32_t k)
@@ -292,7 +295,10 @@ static void tecla_abajo(uint32_t k)
         if (n >= 0) { if (n < N_PATRONES) { tema.cadena ^= (uint8_t)(1u << n); ui.sucio = 1; } return; }
         if (b < N_PATRONES) { elegir_patron(b); ui.cab = ui.sec = 1; } else accion(b - N_PATRONES);
         return;
-    case PG_SONG: tecla_cancion(b, n); return;
+    case PG_SONG:                               /* blancas: abrir; negras: guardar ahí */
+        if (n >= 0) { if (n < N_CANCIONES) guardar_en(n); }
+        else if (b < LUGARES) abrir_cancion(b);
+        return;
     default: break;
     }
     if (!es_nota()) {                           /* con una pieza elegida, las teclas son la batería */
@@ -324,6 +330,10 @@ static void boton(uint32_t b)
     char t[4];
     switch (b) {
     case B_PLAY:
+        if (ui.pg == PG_SONG && ui.cursor != ui.cancion) {      /* SONGS: abre la del cursor y la hace sonar */
+            if (abrir_cancion(ui.cursor) && !estado.sonando) pedir_play(1);
+            break;
+        }
         pedir_play(!estado.sonando); ui.sec = 1;
         if (estado.sonando) ui.rec = 0;
         break;
@@ -347,8 +357,8 @@ static void boton(uint32_t b)
         break;
     case B_SAVE:                                /* las canciones; otro toque: guardar la que suena en su lugar, y a tocar */
         if (ui.pg != PG_SONG) { ir_a(PG_SONG, 0); break; }
-        guardar_cancion(ui.cancion);
-        if (!ui.sucio) { ui.pg = PG_HOME; todo(); }
+        guardar_en(ui.cursor);
+        if (ui.saludo > plat_ms()) { ui.pg = PG_HOME; todo(); }
         break;
     default: break;
     }
@@ -377,7 +387,8 @@ static void luces(void)
         for (i = 0; i < N_PATRONES; i++) if (tema.cadena >> i & 1) k |= 1u << NEGRAS[i];
     }
     else if (ui.pg == PG_SONG) {                /* blancas: la que suena y las de fábrica; negras: los lugares ocupados */
-        k = 0x3F00u; if (ui.cancion < N_CANCIONES) k |= 1u << ui.cancion;
+        k = 0x3F00u; k |= 1u << ui.cancion;
+        if ((plat_ms() / 160u) & 1u) k ^= 1u << ui.cursor;                      /* la del cursor parpadea */
         for (i = 0; i < 16u; i++) if (k >> i & 1u) b2 |= 1u << BLANCAS[i];
         for (k = b2, i = 0; i < N_CANCIONES; i++) if (ui.bpm_de[i]) k |= 1u << NEGRAS[i];
     }
@@ -408,6 +419,7 @@ static void controles(void)
     }
     if ((e = plat_enc(EN_SELECT)) != 0) {
         if (ui.pg == PG_EDIT) { ui.paso = (uint8_t)clamp(ui.paso + e, 0, PASOS - 1); ui.med = ui.sec = ui.per = 1; }
+        else if (ui.pg == PG_SONG) { ui.cursor = (uint8_t)clamp(ui.cursor + e, 0, LUGARES - 1); ui.duda = 0; ui.med = 1; }
         else if (ui.pg == PG_GLO) { elegir_patron(clamp((estado.en_cola < N_PATRONES ? estado.en_cola : tema.patron) + e, 0, N_PATRONES - 1)); todo(); }
         else if (ui.pg == PG_ENV || ui.pg == PG_LFO || ui.pg == PG_ARP) elegir_pista(clamp(ui.pista + e, P_N1, N_PISTAS - 1));
         else elegir_pista(clamp(ui.pista + e, 0, N_PISTAS - 1));
@@ -633,20 +645,24 @@ static void centro_patrones(uint32_t ahora)
     letras(150, 50, s, 1, 1, K_BLANCO);
 }
 
-static void centro_canciones(void)
+static void centro_canciones(uint32_t ahora)    /* arriba las 8 tuyas, abajo las de fábrica y la nueva; el marco blanco es SELECT */
 {
-    int32_t i;
-    char s[6];
-    for (i = 0; i < N_CANCIONES; i++) {         /* 1..8, con su BPM debajo */
-        int32_t x = 10 + i * 23, es = i == ui.cancion, hay = ui.bpm_de[i];
-        cv_rect(x, 0, 20, 22, es ? K_LIMA : hay ? K_LINEA2 : K_LINEA);
-        s[0] = (char)('1' + i); s[1] = 0;
-        letras(x + 5, 4, s, 2, 2, es ? K_NEGRO : hay ? K_BLANCO : K_GRIS);
-        if (hay) { numero(hay, s); letras(x + (20 - ancho(s, 1)) / 2, 25, s, 1, 1, es ? K_LIMA : K_GRIS); }
+    int32_t i, k = ui.cursor;
+    char s[16];
+    for (i = 0; i < LUGARES; i++) {
+        int32_t x = 10 + (i % N_CANCIONES) * 23, y = i < N_CANCIONES ? 1 : 21, es = i == ui.cancion, hay = i >= N_CANCIONES || ui.bpm_de[i];
+        if (i == k) cv_rect(x - 2, y - 1, 24, 20, (ahora / 250u) & 1u ? K_BLANCO : K_GRIS);
+        if (i == k) cv_rect(x - 1, y, 22, 18, K_NEGRO);
+        cv_rect(x, y + 1, 20, 16, es ? K_LIMA : hay ? K_LINEA2 : K_LINEA);
+        s[0] = i < N_CANCIONES ? (char)('1' + i) : i < N_CANCIONES + N_DEMOS ? NOMBRE_DEMO[i - N_CANCIONES][0] : '+'; s[1] = 0;
+        letras(x + 5, y + 2, s, 2, 2, es ? K_NEGRO : hay ? K_BLANCO : K_GRIS);
     }
-    letras(10, 38, "WHITE 1-8: OPEN  BLACK: SAVE", 1, 1, ui.sucio ? K_LIMA : K_GRIS);
-    letras(10, 48, "9GATITO 10HOUSE 11ACID", 1, 1, K_GRIS);
-    letras(10, 58, "12LOFI 13DREAM 14NEW", 1, 1, K_GRIS);
+    if (k < N_CANCIONES) { copiar(s, "SONG 0", 16); s[5] = (char)('1' + k); }
+    else copiar(s, k < N_CANCIONES + N_DEMOS ? NOMBRE_DEMO[k - N_CANCIONES] : "NEW SONG", 16);
+    i = letras(10, 42, s, 2, 2, K_LIMA);
+    if (k < N_CANCIONES) { if (ui.bpm_de[k]) numero(ui.bpm_de[k], s); letras(i + 14, 42, ui.bpm_de[k] ? s : "EMPTY", 2, 2, K_GRIS); }
+    letras(10, 60, k == ui.cancion ? (ui.sucio ? "SAVE: KEEP YOUR CHANGES" : estado.sonando ? "PLAY: STOP" : "PLAY: START")
+                   : k < N_CANCIONES && !ui.bpm_de[k] ? "SAVE: KEEP IT HERE" : "PLAY: OPEN AND START", 1, 1, K_BLANCO);
 }
 
 /* HOME, segunda vista: la banda del synth web. Cada pista tiene su músico: salta cuando suena lo suyo (los de las notas,
@@ -708,7 +724,7 @@ static void dibujar_centro(uint32_t ahora)
     case PG_LFO: centro_lfo(); break;
     case PG_ARP: centro_arp(ahora); break;
     case PG_SEL: centro_mezcla(); break;
-    case PG_SONG: centro_canciones(); break;
+    case PG_SONG: centro_canciones(ahora); break;
     default: centro_patrones(ahora); break;
     }
     if (ui.pg != PG_HOME && ui.pg != PG_SEQ && ui.pg != PG_EDIT) mascota(ahora, 211, 64, 2);
@@ -803,6 +819,7 @@ int app_expect(const char *que, int *v)
     else if (!strcmp(que, "mudas")) *v = tema.mudas;
     else if (!strcmp(que, "sucio")) *v = ui.sucio;
     else if (!strcmp(que, "cancion")) *v = ui.cancion;
+    else if (!strcmp(que, "cursor")) *v = ui.cursor;
     else if (!strcmp(que, "banda")) *v = ui.banda;
     else if (sscanf(que, "toques%d", &i) == 1) *v = estado.toques[i % N_PISTAS];
     else if (sscanf(que, "bpm_de%d", &i) == 1) *v = ui.bpm_de[(i - 1) & 7];
