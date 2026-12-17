@@ -2,7 +2,7 @@
   python3 -I simulador/tocar.py                                              escribe app/pruebas/gatito.txt, para el simulador
   base/fm1-base/.venv/bin/python simulador/tocar.py --aparato [--en-banda]   la toca en el FM-1 por USB, como si fueran dedos
 --en-banda: la banda ya estaba en la pantalla (si no, la pone). No toca SAVE dos veces: no guarda nada."""
-import pathlib, sys, time
+import os, pathlib, sys, time
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 BPM = 118; PASO = 15000 / BPM; COMPAS = PASO * 16
 BLANCAS = [k for k in range(27) if (53 + k) % 12 in (0, 2, 4, 5, 7, 9, 11)]
@@ -57,4 +57,5 @@ try:
             b = 1 << fm1_remote.BTN.index(a[0]); f.btn |= b; f.buttons(); time.sleep(.03); f.btn &= ~b; f.buttons()
 finally:
     f.btn = f.keys = 0; f.buttons(); f.keys_send()      # pase lo que pase, no quedan teclas apretadas
-print(f'Listo. Mayor atraso: {tarde * 1000:.0f} ms')
+print(f'Listo. Mayor atraso: {tarde * 1000:.0f} ms', flush=True)
+time.sleep(.2); os._exit(0)                # el puerto MIDI a veces no se cierra y deja el programa colgado
