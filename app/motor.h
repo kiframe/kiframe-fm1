@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 · Copyright (C) 2026 Kiframe */
-/* Motor de sonido del Kiframe Synth para el FM-1 (versión 2): 10 voces, 16 sonidos, 6 pistas de batería y 3 de notas,
+/* Motor de sonido del KIFRAME para el FM-1 (versión 2): 10 voces, 16 sonidos, 6 pistas de batería y 3 de notas,
  * 8 patrones, arpegiador, acordes y efectos. No sabe nada de la pantalla: recibe eventos y entrega audio. */
 #pragma once
 #include <stdint.h>

@@ -1,4 +1,4 @@
-# Kiframe Synth
+# KIFRAME
 
 A pocket groovebox for the M-VAVE FM-1. Sixteen sounds, six drum pieces, three note tracks, a step sequencer with
 accents, ratchets and chance, eight patterns, an arpeggiator, one-key chords, effects and eight songs. Press HOME twice
@@ -16,4 +16,4 @@ This is version {{VERSION}}. You install it at your own risk, and the installer 
 
 By [Kiframe](https://kiframe.xyz). Built on [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal and
 [felucca-bsp](https://github.com/hugelton/felucca-bsp) by Leo Kuroshita, Hügelton Instruments. M-VAVE and FM-1 are
-trademarks of their owners. Kiframe Synth is not affiliated with M-VAVE.
+trademarks of their owners. KIFRAME is not affiliated with M-VAVE.

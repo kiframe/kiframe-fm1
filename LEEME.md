@@ -1,4 +1,4 @@
-# Kiframe Synth para el M-VAVE FM-1
+# KIFRAME para el M-VAVE FM-1
 
 El synth de kiframe.xyz reescrito en C para el FM-1. La **versión 2** corre en un FM-1 desde el 17 de
 diciembre de 2026.

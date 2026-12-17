@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 · Copyright (C) 2026 Kiframe */
-/* Kiframe Synth para el FM-1, versión 2: controles y pantalla.
+/* KIFRAME para el FM-1, versión 2: controles y pantalla.
  *   SELECT elige la pista · PRESET su sonido (o su kit) · ALGO el BPM · K1..K4 lo que dice la pantalla
  *   HOME  tocar            SEQ  los 16 pasos, en las 16 teclas blancas      EDIT  fuerza, repeticiones y probabilidad
  *   FX ENV LFO ARP GLO     una página cada uno; con otro toque, la segunda  SEL   el mezclador

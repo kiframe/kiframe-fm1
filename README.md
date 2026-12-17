@@ -1,4 +1,4 @@
-# Kiframe Synth for the M-VAVE FM-1
+# KIFRAME for the M-VAVE FM-1
 
 A pocket groovebox with a band of pixel animals. It is the synth from [kiframe.xyz](https://kiframe.xyz), written again
 in C for the FM-1.
@@ -55,4 +55,4 @@ MPL-2.0 ([LICENSE](LICENSE)). Built on [fm1-base](https://github.com/charlesvest
 [felucca-bsp](https://github.com/hugelton/felucca-bsp) by Leo Kuroshita (Hügelton Instruments), both MPL-2.0; their
 licence notes are in [LICENSING.md](https://github.com/charlesvestal/fm1-base/blob/main/LICENSING.md).
 
-M-VAVE and FM-1 are trademarks of their owners. Kiframe Synth is not affiliated with M-VAVE.
+M-VAVE and FM-1 are trademarks of their owners. KIFRAME is not affiliated with M-VAVE.

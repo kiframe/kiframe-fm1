@@ -1,5 +1,6 @@
 {
   "what": "A pocket groovebox with 16 sounds, six drum pieces and three note tracks: step sequencer with accents, ratchets and chance, eight chained patterns, arpeggiator, one-key chords, effects and eight songs. Press HOME twice and a band of pixel animals plays along, each one jumping to its own track.",
+  "displayname": "KIFRAME",
   "author": "Kiframe",
   "kinds": [
     "groove"

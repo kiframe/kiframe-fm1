@@ -1,9 +1,9 @@
 # Datos para compilar con fm1-base (base/fm1-base/tools/build.py).
 name = "KIFRAME"
-title = "Kiframe Synth"
+title = "KIFRAME"
 id_prefix = "FM-1_543"         # 543 = KIF en el teclado del teléfono; libre en el hub el 2026-12-17
 usb_manufacturer = "Kiframe"
-usb_product = "Kiframe Synth"
+usb_product = "KIFRAME"
 o2 = ["motor.c"]
 words = "words.tsv"
 ble = false
