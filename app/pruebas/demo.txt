@@ -1,129 +1,103 @@
 # Generado por simulador/demo.py
 video demo.rgb
 wav demo.wav
-wait 700.000
-shot 1-dormido.ppm
-wait 100.000
-press SEQ
-wait 30.000
-release SEQ
-wait 20.000
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 10.714
-turn K1 -1 0
-wait 110.714
-shot 2-secuenciador.ppm
-wait 200.000
+wait 900.000
+shot demo-1.ppm
+wait 400.000
 press PLAY
 wait 30.000
 release PLAY
-wait 1255.714
+wait 270.000
+turn SELECT 1 0
+wait 50.000
+turn K1 -1 0
+wait 20.000
+turn K1 -1 0
+wait 20.000
+turn K1 -1 0
+wait 20.000
+turn K1 -1 0
+wait 20.000
+turn K1 -1 0
+wait 20.000
+turn K1 -1 0
+wait 20.000
+turn K1 -1 0
+wait 20.000
+turn K1 -1 0
+wait 20.000
+turn K1 -1 0
+wait 20.000
+turn K1 -1 0
+wait 541.429
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
+wait 127.232
 turn K1 1 0
-wait 154.762
-turn K1 1 0
-wait 123.810
+wait 234.375
+press GLO
+wait 30.000
+release GLO
+wait 184.286
+key w1 down
+wait 60.000
+key w1 up
+wait 368.571
+shot demo-2.ppm
+wait 642.857
 press HOME
 wait 30.000
 release HOME
-wait 0.952
-turn K1 1 0
-wait 39.048
-turn PRESET 1 0
-wait 30.000
-turn PRESET 1 0
-wait 305.000
-key 7 down
-key 10 down
-key 14 down
-wait 1992.857
-key 7 up
-key 10 up
-key 14 up
-wait 150.000
-key 7 down
-key 10 down
-key 15 down
-wait 852.143
-shot 3-pad.ppm
-wait 1140.714
-key 7 up
-key 10 up
-key 15 up
-wait 150.000
-key 5 down
-key 9 down
-key 12 down
-wait 1992.857
-key 5 up
-key 9 up
-key 12 up
-wait 150.000
-key 5 down
-key 9 down
-key 14 down
-wait 1992.857
-key 5 up
-key 9 up
-key 14 up
-wait 85.000
-turn PRESET -1 0
+wait 50.000
+turn SELECT -1 0
+wait 348.571
+turn K3 1 0
 wait 20.000
-turn PRESET -1 0
-wait 43.000
+turn K3 1 0
+wait 20.000
+turn K3 1 0
+wait 20.000
+turn K3 1 0
+wait 20.000
+turn K3 1 0
+wait 20.000
+turn K3 1 0
+wait 20.000
+turn K3 1 0
+wait 20.000
+turn K3 1 0
+wait 20.000
+turn K3 1 0
+wait 20.000
+turn K3 1 0
+wait 1323.000
 key 19 down
 wait 361.607
 key 19 up
@@ -154,240 +128,528 @@ key 17 up
 wait 40.179
 key 19 down
 wait 264.857
-turn K3 1 0
-wait 267.857
-turn K3 1 0
-wait 267.857
-turn K3 1 0
-wait 163.714
+shot demo-3.ppm
+wait 699.429
 key 19 up
-wait 104.143
-turn K3 1 0
-wait 267.857
-turn K3 1 0
-wait 3.000
+wait 375.000
 key 19 down
-wait 264.857
-turn K3 1 0
-wait 96.750
+wait 361.607
 key 19 up
 wait 40.179
 key 22 down
-wait 130.929
-turn K3 1 0
-wait 230.679
+wait 361.607
 key 22 up
-wait 37.179
-turn K3 1 0
-wait 3.000
+wait 40.179
 key 26 down
-wait 157.714
-shot 4-lead.ppm
-wait 203.893
+wait 361.607
 key 26 up
-wait 174.107
+wait 117.536
+press LFO
+wait 30.000
+release LFO
+wait 26.571
 key 24 down
-wait 241.071
+wait 50.571
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 44.396
 key 24 up
-wait 26.786
+wait 4.305
+turn K2 1 0
+wait 22.481
 key 22 down
-wait 241.071
+wait 26.221
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 20.045
 key 22 up
 wait 26.786
 key 21 down
-wait 241.071
+wait 1.870
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 44.396
 key 21 up
-wait 23.786
-turn K1 1 0
-wait 3.000
+wait 4.305
+turn K2 1 0
+wait 22.481
 key 17 down
-wait 187.476
-turn K1 1 0
-wait 190.476
-turn K1 1 0
-wait 104.190
+wait 26.221
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 48.701
+turn K2 1 0
+wait 212.416
 key 17 up
 wait 53.571
 key 14 down
-wait 32.714
-turn K1 1 0
-wait 190.476
-turn K1 1 0
-wait 138.417
+wait 318.429
+shot demo-4.ppm
+wait 43.179
 key 14 up
-wait 52.060
-turn K1 1 0
-wait 122.048
+wait 174.107
 key 19 down
-wait 68.429
-turn K1 1 0
-wait 190.476
-turn K1 1 0
-wait 190.476
-turn K1 1 0
-wait 394.369
+wait 425.571
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 19.481
+turn K2 -1 0
+wait 9.088
 key 19 up
-wait 164.679
-turn PRESET -1 0
-wait 60.000
-turn K4 1 0
-wait 3.000
+wait 74.679
+press HOME
+wait 21.429
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 3.571
+release HOME
+wait 1.429
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 13.571
+press ARP
+wait 10.000
+turn K1 1 0
+wait 3.333
+turn K1 1 0
+wait 3.333
+turn K1 1 0
+wait 3.333
+turn K3 1 0
+wait 10.000
+release ARP
+wait 34.000
 key 7 down
-wait 160.714
+key 10 down
+key 14 down
+wait 2078.571
 key 7 up
-wait 50.571
-turn K4 1 0
-wait 56.571
-key 10 down
-wait 157.714
-turn K4 1 0
-wait 3.000
 key 10 up
-wait 107.143
-key 14 down
-wait 104.143
-turn K4 1 0
-wait 56.571
 key 14 up
-wait 107.143
-key 19 down
-wait 50.571
-turn K4 1 0
-wait 110.143
-key 19 up
-wait 104.143
-turn K4 1 0
-wait 3.000
-key 14 down
-wait 160.714
-key 14 up
-wait 50.571
-turn K4 1 0
-wait 56.571
-key 10 down
-wait 157.714
-turn K4 1 0
-wait 3.000
-key 10 up
-wait 107.143
-key 19 down
-wait 104.143
-turn K4 1 0
-wait 56.571
-key 19 up
-wait 107.143
-key 14 down
-wait 50.571
-turn K4 1 0
-wait 110.143
-key 14 up
-wait 107.143
+wait 64.286
 key 3 down
-wait 160.714
+key 7 down
+key 10 down
+wait 638.857
+shot demo-5.ppm
+wait 642.857
+press FX
+wait 30.000
+release FX
+wait 184.286
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 25.429
 key 3 up
-wait 107.143
-key 7 down
-wait 160.714
 key 7 up
-wait 107.143
-key 10 down
-wait 160.714
 key 10 up
-wait 107.143
-key 15 down
-wait 160.714
-key 15 up
-wait 107.143
-key 10 down
-wait 160.714
-key 10 up
-wait 107.143
-key 7 down
-wait 160.714
-key 7 up
-wait 107.143
-key 15 down
-wait 160.714
-key 15 up
-wait 107.143
-key 10 down
-wait 160.714
-key 10 up
-wait 107.143
+wait 17.429
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 4.000
 key 5 down
-wait 160.714
+key 9 down
+key 12 down
+wait 38.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 42.857
+turn K3 1 0
+wait 257.143
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 42.857
+turn K4 1 0
+wait 364.286
+shot demo-6.ppm
+wait 46.857
 key 5 up
-wait 107.143
-key 9 down
-wait 160.714
 key 9 up
-wait 107.143
-key 12 down
-wait 104.143
-shot 5-pluck.ppm
-wait 56.571
 key 12 up
-wait 107.143
-key 17 down
-wait 160.714
-key 17 up
-wait 107.143
-key 12 down
-wait 160.714
-key 12 up
-wait 107.143
-key 9 down
-wait 160.714
-key 9 up
-wait 107.143
-key 17 down
-wait 160.714
-key 17 up
-wait 107.143
-key 12 down
-wait 160.714
-key 12 up
-wait 107.143
+wait 64.286
 key 2 down
-wait 160.714
+key 5 down
+key 9 down
+wait 1710.286
+press ARP
+wait 30.000
+release ARP
+wait 334.286
+turn K1 -1 0
+wait 4.000
 key 2 up
-wait 107.143
-key 5 down
-wait 160.714
 key 5 up
-wait 107.143
-key 9 down
-wait 160.714
 key 9 up
-wait 107.143
-key 14 down
-wait 160.714
-key 14 up
-wait 107.143
-key 9 down
-wait 160.714
-key 9 up
-wait 107.143
-key 5 down
-wait 160.714
-key 5 up
-wait 107.143
-key 14 down
-wait 160.714
-key 14 up
-wait 107.143
-key 9 down
-wait 160.714
-key 9 up
-wait 107.143
-key 7 down
-wait 57.000
+wait 2.667
+turn K1 -1 0
+wait 6.667
+turn K1 -1 0
+wait 10.952
+press HOME
+wait 10.000
+turn SELECT 1 0
+wait 10.000
+turn PRESET 1 0
+wait 5.000
+turn PRESET 1 0
+wait 5.000
+release HOME
+turn PRESET 1 0
+wait 224.286
+press ENV
+wait 30.000
+release ENV
+wait 184.286
+press ENV
+wait 30.000
+release ENV
+wait 398.571
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+turn K1 1 0
+wait 119.048
+shot demo-7.ppm
+wait 214.286
+press FX
+wait 30.000
+release FX
+wait 184.286
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 71.429
+turn K1 1 0
+wait 285.714
+shot demo-8.ppm
+wait 214.286
+press SEL
+wait 30.000
+release SEL
+wait 1255.714
+shot demo-9.ppm
+wait 214.286
+press GLO
+wait 30.000
+release GLO
+wait 398.571
+key w3 down
+wait 60.000
+key w3 up
+wait 1118.571
+press SEQ
+wait 30.000
+release SEQ
+wait 77.143
+turn SELECT -1 0
+wait 33.333
+turn SELECT -1 0
+wait 33.333
+turn SELECT -1 0
+wait 33.333
+turn SELECT -1 0
+wait 33.333
+turn SELECT -1 0
+wait 33.333
+turn SELECT -1 0
+wait 904.762
+shot demo-10.ppm
+wait 428.571
+press HOME
+wait 30.000
+release HOME
+wait 12.857
+turn SELECT 1 0
+wait 12.000
+turn SELECT 1 0
+wait 12.000
+turn SELECT 1 0
+wait 12.000
+turn SELECT 1 0
+wait 12.000
+turn SELECT 1 0
+wait 123.429
+turn PRESET -1 0
+wait 6.667
+turn PRESET -1 0
+wait 6.667
+turn PRESET -1 0
+wait 6.667
+turn PRESET -1 0
+wait 6.667
+turn PRESET -1 0
+wait 6.667
+turn PRESET -1 0
+wait 155.952
 press PLAY
 wait 30.000
 release PLAY
-wait 513.000
+wait 15.000
+key 7 down
+wait 98.000
+key 14 down
+wait 70.000
+key 19 down
+wait 42.000
+key 22 down
+wait 270.000
+shot demo-11.ppm
+wait 420.000
 key 7 up
-wait 2997.000
+wait 98.000
+key 14 up
+wait 70.000
+key 19 up
+wait 42.000
+key 22 up
+wait 370.000
+press SAVE
+wait 30.000
+release SAVE
+wait 170.000
+shot demo-12.ppm
+wait 5300.000
 wavstop
 expect pico <100
 expect sonando 0
+expect sucio 0

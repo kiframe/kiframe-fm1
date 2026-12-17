@@ -1,64 +1,199 @@
-# Comprueba teclas, sonidos, secuenciador, grabación, SAVE y que nada recorte
+# Comprueba teclas, páginas, sonidos, secuenciador, grabación, arpegiador, patrones, SAVE y que nada recorte
 wait 200
-expect sonido 0
-shot dormido.ppm
+expect bytes <3841
+expect sonido1 0
+expect pista 6
+shot 01-dormido.ppm
 key 7 down
 wait 100
 expect voces 1
 expect midi_out 1
+shot 02-canta.ppm
 key 7 up
-wait 900
+wait 1500
 expect voces 0
 turn PRESET 1
-expect sonido 1
-expect corte 43
+expect sonido1 1
 turn PRESET -2
-expect sonido 3
+expect sonido1 15
+turn PRESET 1
 turn K1 5
-expect corte 90
+expect perilla1 72
 tap OCT+
 expect octava 1
 tap OCT-
-# secuenciador: las blancas son los pasos
+# el secuenciador: las blancas son los pasos y las negras eligen la pista
 tap SEQ
+tapkey b0
+expect pista 0
 tapkey w2
-expect kick2 1
+expect a0.2 3
+shot 03-seq-kick.ppm
 tapkey w2
-expect kick2 0
-tapkey b3
+expect a0.2 0
+tapkey b7
+expect pista 7
 tapkey w1
-expect nota1 60
-turn PRESET 1
-expect sonido_sec 2
-expect sonido 3
-shot seq.ppm
+expect a7.1 3
+expect nota2.1 48
+shot 04-seq-notas.ppm
+# EDIT: fuerza, repeticiones, probabilidad y altura del paso
+tap EDIT
+tapkey w3
+turn K1 -1
+turn K2 2
+turn K3 1
+turn K4 4
+expect a7.3 26
+expect nota2.3 67
+shot 05-edit.ppm
+# las páginas
+tap FX
+expect pagina 20
+turn K1 20 5
+turn K2 10 5
+shot 06-fx.ppm
+tap FX
+expect pagina 21
+turn K2 15 5
+shot 07-fx2.ppm
+tap ENV
+shot 08-env.ppm
+tap ENV
+turn K1 20 5
+shot 09-env2.ppm
+tap LFO
+turn K2 40 5
+wait 1500
+shot 10-lfo.ppm
+turn K2 -50 5
+tap FX
+turn K1 -50 5
+turn K2 -50 5
+# batería: PRESET cambia el kit
 tap HOME
+turn SELECT -7
+expect pista 0
+turn PRESET 1
+expect kit0 1
+expect perilla1 50
+shot 11-bateria.ppm
+tapkey w0
+tapkey w4
+wait 300
+turn PRESET -1
+# mezclador: negras silencian
+tap SEL
+tapkey b0
+expect mudas 1
 tap PLAY
-expect sonando 1
-wait 2143
+wait 1200
+expect bombos >0
+shot 12-mezcla.ppm
+tapkey b0
+expect mudas 0
+# patrones: cambian al empezar el compás
+tap GLO
+tapkey w1
+expect patron 0
+wait 2300
+expect patron 1
+shot 13-patrones.ppm
+# cadena A C
+tapkey b0
+tapkey b2
+expect cadena 5
+wait 2300
+wait 2300
+wait 2300
+tapkey b0
+tapkey b2
+expect cadena 0
+tap PLAY
+expect sonando 0
+# copiar, borrar, deshacer, pegar, azar
+tapkey w0
+expect patron 0
+expect llenos >20
+tapkey w8
+tapkey w10
+expect llenos 0
+tapkey w12
+expect llenos >20
+tapkey w7
+expect patron 7
+expect llenos 0
+tapkey w9
+expect llenos >20
+tapkey w11
+expect llenos >8
+shot 14-azar.ppm
+tapkey w0
+# arpegiador: con HOLD sigue solo; al apagarlo, calla
+tap ARP
+turn K1 1
+turn K3 1
+turn K4 2
+key 7 down
+wait 800
+expect arpeando 1
+expect voces >0
+shot 15-arp.ppm
+key 7 up
+wait 100
+expect arpeando 0
+tap ARP
+turn K1 1
+tapkey 7
+wait 900
+expect arpeando 1
+turn K1 -1
+wait 100
+expect arpeando 0
+tap ARP
+turn K1 -1
+turn K4 -2
 # grabar en vivo
+tap HOME
+turn SELECT 3
+expect pista 8
+turn SELECT -2
+expect pista 6
+tap PLAY
+wait 2143
 tap REC
 wait 500
 key 14 down
 wait 60
 key 14 up
 wait 400
-shot tocando.ppm
+shot 16-tocando.ppm
 tap PLAY
-expect sonando 0
 tap SAVE
 expect sucio 0
+wait 60
+shot 17-guardado.ppm
 reboot
 wait 100
-expect nota1 60
-expect sonido 3
+expect sonido1 0
+expect a7.1 3
+expect nota2.3 67
 # todo a la vez y al máximo: no recorta ni se cuelga
 master 4096
-turn PRESET -1
-expect sonido 2
+turn PRESET 5
+expect sonido1 5
 turn K2 40 5
 turn K3 40 5
-turn K4 40 5
+turn K4 50 5
+tap FX
+turn K1 50 5
+turn K3 50 5
+tap FX
+turn K2 50 5
+turn K3 50 5
+tap ARP
+turn K4 3
+tap HOME
 tap PLAY
 key 0 down
 key 4 down
@@ -66,12 +201,16 @@ key 7 down
 key 11 down
 key 14 down
 key 18 down
-key 21 down
-key 24 down
-key 26 down
+wait 300
+expect voces >8
 wait 6000
-expect voces >7
 expect pico <100
+tap FX
+tap FX
+turn K4 1
+wait 4000
+expect pico <100
+midi 99 24 64
 midi 90 3C 64
 wait 100
 midi 80 3C 00

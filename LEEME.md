@@ -1,9 +1,9 @@
 # Kiframe Synth para el M-VAVE FM-1
 
-El synth de kiframe.xyz reescrito en C para el FM-1. **Prototipo:** corre en un simulador en la Mac y
-compila para el aparato, pero todavía no se instaló en ninguno.
+El synth de kiframe.xyz reescrito en C para el FM-1. La versión 1 corre en un FM-1 (instalada el 17 de diciembre de 2026);
+la **versión 2** está probada en el simulador de la Mac y compilada, todavía sin instalar.
 
-- `app/motor.c`: el sonido (8 voces, batería, secuenciador de 16 pasos, filtro y eco).
+- `app/motor.c`: el sonido: 10 voces, 16 sonidos, 6 pistas de batería y 3 de notas, 8 patrones, arpegiador y efectos.
 - `app/app.c`, `app/dibujo.h`: controles y pantalla de 240x240.
 - `app/pruebas/`: guiones. `basica.txt` comprueba todo; `demo.txt` (lo escribe `simulador/demo.py`) toca la canción.
 - `simulador/`: simulador propio, solo necesita el clang de la Mac.
@@ -16,15 +16,28 @@ compila para el aparato, pero todavía no se instaló en ninguno.
 
 ## Controles
 
-| Control | Qué hace |
-| --- | --- |
-| Teclas | Tocan (en SEQ, las 16 blancas son los pasos y las 4 primeras negras eligen pista) |
-| PRESET | LEAD, BASS, PAD, PLUCK (en SEQ, el sonido de la pista de notas) |
-| K1 K2 K3 K4 | Filtro, resonancia, eco, repeticiones |
-| ALGORITHM | BPM |
-| PLAY / REC | Arranca y para / graba lo que tocás en la pista de notas |
-| SEQ / HOME | Entra y sale del secuenciador |
-| OCT- OCT+ / SAVE | Octava / guarda |
+**Siempre:** SELECT elige la pista (6 de batería y 3 de notas), PRESET su sonido o su kit, ALGORITHM el BPM, K1 a K4 lo que
+dice abajo la pantalla. PLAY arranca y para; REC graba lo que tocás (con PLAY andando). SAVE guarda; OCT- y OCT+, la octava.
+
+| Botón | Página | K1 K2 K3 K4 | Teclas |
+| --- | --- | --- | --- |
+| HOME | Tocar | Filtro, resonancia, eco, sala (batería: tono, largo, sala, volumen) | Notas, o la batería |
+| SEQ | Los 16 pasos | Igual que HOME | Blancas: pasos. Negras 1 a 9: pista |
+| EDIT | Un paso | Fuerza, repeticiones, probabilidad, nota | Blancas: qué paso. Negras: pista |
+| ENV | Envolvente | Ataque, caída, sostén, final | Notas |
+| ENV otra vez | | Cuánto abre el filtro cada nota, glide, grosor, largo del paso | Notas |
+| LFO | Movimiento | Velocidad, cantidad, destino (filtro, tono, volumen, paneo), forma | Notas |
+| ARP | Arpegiador | Dirección, velocidad, octavas, acorde (KEY: el que toca en la escala) | Notas |
+| ARP otra vez | | HOLD, largo, escala, tónica | Notas |
+| FX | Efectos | Drive, crush, chorus, pump | Notas |
+| FX otra vez | | Tiempo del eco, repeticiones, tamaño de la sala, FREEZE | Notas |
+| SEL | Mezclador | Volumen, paneo, sala, mudo | Blancas 1 a 9: pista. Negras: silenciar |
+| GLO | Patrones | Escala, tónica, swing, pump | Blancas 1 a 8: patrón A a H. 9 copiar, 10 pegar, 11 borrar, 12 azar, 13 deshacer. Negras 1 a 8: cadena |
+
+GLO muestra también cuánto procesador usa (en el simulador, siempre 0). Por MIDI, el canal 10 toca la batería y los demás,
+la pista de notas elegida.
+
+Sonidos: LEAD BASS PAD PLUCK ACID SUPER BELL ORGAN STRINGS VOICE KEYS RUBBER GLASS AIR CHIP DEEP.
 
 ## Compilar el .fwsc
 
@@ -37,5 +50,5 @@ Las tipografías necesitan FriBidi (`brew install fribidi`, o una copia de `libf
 
 ## Falta
 
-1. Probarlo en un FM-1 y medir cuánto procesador usa.
+1. Instalar la versión 2 en el FM-1 y mirar el procesador en GLO con todo sonando. Si no llega, el motor quita voces solo.
 2. Para publicarlo: licencia, web, repo y captura en `fm1.toml`.

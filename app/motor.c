@@ -1,91 +1,148 @@
-/* Motor de sonido. Los valores (ondas, ataques, cortes, batería, patrón de arranque) salen del synth de kiframe.xyz
- * (juegos.js); aquí cada muestra se calcula a mano, en float, sin libm. */
+/* Motor de sonido. Las ondas, la batería, las escalas y los efectos salen del synth de kiframe.xyz (juegos.js); aquí
+ * cada muestra se calcula a mano, en float y sin libm. */
 #include "motor.h"
 #include "plat.h"
 #include "fastmath.h"
 
 #define TROZO 32u                       /* los parámetros se recalculan cada 32 muestras (0,7 ms) */
-#define ECO_MAX 33280u                  /* 0,75 s: el eco más largo, a 60 BPM */
+#define TICS 12                         /* por paso: alcanza para repetir 2, 3 y 4 veces y para tresillos */
+#define ECO_MAX 33280u                  /* 0,75 s */
+#define CHO_MAX 2048u
+#define N_LINEAS 8
 
-enum { SIERRA, CUADRADA, TRIANGULO, SENO };
+/* -------------------------------------------------------------- sonidos --- */
+enum { SIERRA, CUADRADA, TRIANGULO, SENO, SUPER, FM, CAMPANA, ORGANO, RUIDO, PULSO, VOZ };
 typedef struct {
     uint8_t onda;
     int8_t oct;
-    float at, cae, sos, suelta;         /* ataque (s), caída (s), sostén 0..1, soltar (s) */
-    float nivel, pasos;                 /* volumen, y cuántos pasos dura en el secuenciador */
-    uint8_t corte;                      /* dónde arranca el filtro, 0..100 */
+    float nivel;
+    float razon, indice;                /* FM: la moduladora y cuánto modula */
+    uint8_t corte, res, atq, cae, sos, suelta, fenv, detune, gate, eco, rev;
 } sonido_t;
 
-const char *const NOMBRE_SONIDO[N_SONIDOS] = {"LEAD", "BASS", "PAD", "PLUCK"};
+const char *const NOMBRE_SONIDO[N_SONIDOS] = {"LEAD", "BASS", "PAD", "PLUCK", "ACID", "SUPER", "BELL", "ORGAN",
+                                              "STRINGS", "VOICE", "KEYS", "RUBBER", "GLASS", "AIR", "CHIP", "DEEP"};
 static const sonido_t SONIDOS[N_SONIDOS] = {
-    {SIERRA,    0, .010f, .50f, .55f,  .22f, .200f,  .9f, 62},   /* ~2200 Hz */
-    {CUADRADA, -1, .005f, .35f, .60f,  .10f, .240f,  .9f, 43},   /* ~700 Hz */
-    {TRIANGULO, 0, .250f, .60f, .85f, 1.40f, .115f, 3.0f, 67},   /* ~3000 Hz */
-    {SENO,      1, .002f, .45f, .00f,  .30f, .340f,  .9f, 80},   /* ~6000 Hz */
+    /* onda    oct nivel raz  ind  corte res atq cae sos sol fenv det gate eco rev */
+    {SIERRA,    0, .299f, 0,   0,    62, 25, 29, 75, 55, 53,  0, 30, 60, 25, 15},
+    {CUADRADA, -1, .227f, 0,   0,    43, 25, 20, 70, 60, 42,  0, 30, 60,  0,  0},
+    {TRIANGULO, 0, .178f, 0,   0,    67, 10, 69, 77, 85, 79,  0, 30, 92, 15, 35},
+    {SENO,      1, .605f, 0,   0,    80, 10,  9, 73,  0, 58,  0, 30, 60, 30, 20},
+    {SIERRA,   -1, .459f, 0,   0,    26, 78,  8, 62, 30, 36, 55,  0, 45, 10,  5},
+    {SUPER,     0, .118f, 0,   0,    72, 10, 24, 80, 80, 62,  0, 60, 70, 20, 30},
+    {CAMPANA,   1, .337f, 0,   0,    95,  0,  0, 88,  0, 82,  0,  0, 60, 25, 40},
+    {ORGANO,    0, .164f, 0,   0,    78,  5, 14, 60, 90, 40,  0,  0, 80,  5, 25},
+    {SIERRA,    0, .195f, 0,   0,    56,  8, 62, 80, 85, 72,  8, 55, 92, 10, 45},
+    {VOZ,       0, .330f, 0,   0,    74,  5, 55, 80, 85, 66,  0, 40, 92, 15, 45},
+    {FM,        0, .318f, 1,  1.3f,  84,  0,  5, 84, 10, 58,  0, 12, 70, 10, 25},
+    {FM,       -1, .330f, 1,  2.6f,  70,  5,  5, 66, 35, 44,  0,  0, 55,  0,  5},
+    {FM,        1, .220f, 2,  2.2f,  86,  0, 52, 92, 30, 84,  0, 15, 92, 30, 50},
+    {RUIDO,     0, 1.055f, 0,   0,    88,  0, 46, 82, 60, 70,  0,  0, 85, 25, 40},
+    {PULSO,     0, .135f, 0,   0,    80,  5,  4, 60, 60, 34,  0,  0, 50, 15,  0},
+    {SENO,     -1, .420f, 0,   0,    60,  0, 14, 80, 80, 56,  0,  6, 70,  0,  5},
+};
+
+/* ------------------------------------------------------------- batería --- */
+/* cada pieza es un tono que cae más un soplo de ruido filtrado */
+typedef struct {
+    float f0, f1, baja, at, dt;         /* tono: de f0 a f1 Hz, con qué velocidad, volumen y duración */
+    float duro;                         /* cuánto se satura el tono: le da armónicos que el parlante chico sí mueve */
+    float ar, dr, agudo, grave;         /* ruido: volumen, duración, y entre qué frecuencias pasa */
+    uint8_t palmas;                     /* tres golpecitos antes de la cola */
+} pieza_t;
+const char *const NOMBRE_KIT[N_GOLPES][N_KITS] = {
+    {"PUNCH", "808", "BOOM", "CLICK"}, {"SNARE", "SNAP", "RIM", "LOFI"}, {"CLAP", "SNAPS", "CRASH", "NOISE"},
+    {"HAT", "TICK", "SHAKER", "METAL"}, {"OPEN", "RIDE", "SIZZLE", "SPRAY"}, {"TOM", "CONGA", "ZAP", "BLIP"}};
+static const pieza_t PIEZAS[N_GOLPES][N_KITS] = {
+    {{300, 46, .022f, .95f, .34f, 2.6f, .30f, .012f, 5000, 900, 0}, {150, 40, .060f, .95f, .95f, 1.9f, .12f, .008f, 5000, 1200, 0},
+     {190, 34, .075f, 1.0f, 1.3f, 2.2f, .10f, .010f, 4000, 800, 0}, {520, 70, .016f, .90f, .16f, 2.8f, .45f, .010f, 9000, 1500, 0}},
+    {{270, 185, .020f, .42f, .13f, 1.3f, .78f, .19f, 11000, 1200, 0}, {420, 260, .015f, .22f, .06f, 1.2f, .94f, .10f, 6500, 1900, 0},
+     {1750, 1680, .010f, .42f, .045f, 2.5f, .13f, .02f, 9000, 2500, 0}, {210, 150, .030f, .46f, .17f, 3.0f, .60f, .24f, 4200, 600, 0}},
+    {{0, 0, .01f, 0, .01f, 1, 1.20f, .22f, 3800, 900, 1}, {0, 0, .01f, 0, .01f, 1, 1.07f, .09f, 7000, 2200, 1},
+     {0, 0, .01f, 0, .01f, 1, .53f, 1.6f, 15000, 3500, 0}, {0, 0, .01f, 0, .01f, 1, .76f, .45f, 5000, 300, 0}},
+    {{0, 0, .01f, 0, .01f, 1, 1.77f, .055f, 18000, 7000, 0}, {0, 0, .01f, 0, .01f, 1, 1.95f, .025f, 18000, 9000, 0},
+     {0, 0, .01f, 0, .01f, 1, 1.70f, .11f, 9000, 4200, 0}, {5400, 5200, .01f, .10f, .05f, 5.0f, 1.06f, .06f, 18000, 7500, 0}},
+    {{0, 0, .01f, 0, .01f, 1, 1.18f, .34f, 18000, 6500, 0}, {4100, 4080, .01f, .07f, .9f, 4.0f, .56f, .70f, 18000, 7500, 0},
+     {0, 0, .01f, 0, .01f, 1, 1.13f, .75f, 18000, 8500, 0}, {0, 0, .01f, 0, .01f, 1, 1.18f, .55f, 8000, 3000, 0}},
+    {{230, 110, .070f, .75f, .42f, 1.6f, .08f, .02f, 4000, 800, 0}, {420, 310, .020f, .70f, .20f, 1.3f, .10f, .008f, 6000, 1500, 0},
+     {2400, 90, .045f, .55f, .28f, 1.8f, 0, .01f, 5000, 1000, 0}, {880, 880, .010f, .50f, .09f, 1.1f, 0, .01f, 5000, 1000, 0}},
 };
 
 tema_t tema;
 estado_t estado;
 int16_t osci[256];
-volatile uint8_t osci_i;
+volatile uint8_t osci_i, grabando;
 
 typedef struct {
-    uint8_t viva, etapa, bus, snd;      /* etapa: 0 ataque, 1 caída y sostén, 2 soltar */
-    int16_t nota;
+    uint8_t viva, etapa, pista, snd;    /* etapa: 0 ataque, 1 caída y sostén, 2 soltar */
+    int16_t nota, tecla;                /* tecla: la que la sostiene (en un acorde, varias voces la comparten); -1 = secuencia */
     uint32_t edad;
-    int32_t queda;                      /* muestras hasta soltar (secuenciador), -1 = hasta que sueltes la tecla */
-    float f1, f2, inc1, inc2, env, vel;
+    int32_t queda;                      /* muestras hasta soltar, -1 = hasta que sueltes la tecla */
+    float tono, env, fe, vel, g;        /* tono: nota que suena ahora (con glide); fe: envolvente del filtro */
+    float f[5], ic1, ic2, b1, b2, c1, c2;
 } voz_t;
 static voz_t voz[N_VOCES];
 static uint32_t reloj_voz;
+static uint32_t limite = N_VOCES, alivio;
 
-typedef struct { float ic1, ic2, g; } filtro_t;
-static filtro_t fil[N_BUSES];
+typedef struct { float fase, hz, env, envr, l, h1, h2, vel, baja, kt, kr, sube; uint8_t p; uint32_t t; } tambor_t;
+static tambor_t tam[N_GOLPES];
+static float duck;
 
-typedef struct { float fase, hz, env; } bombo_t;
-static bombo_t bombo;
-static struct { float env, cuerpo, fase, lp1, lp2; } caja;
-static struct { float env, lp1, lp2; } hat;
-
+static float lfo_f[N_NOTAS], lfo_az[N_NOTAS], gl[N_PISTAS], gr[N_PISTAS], ultimo_tono[N_NOTAS];
 static int16_t eco_l[ECO_MAX] PLAT_POOL, eco_r[ECO_MAX] PLAT_POOL;
-static uint32_t eco_i;
-static float eco_largo, eco_lp_l, eco_lp_r, eco_env, eco_rep;
-static float gan, hasta_paso;           /* muestras hasta el próximo paso */
+static float cho[CHO_MAX] PLAT_POOL;
+/* la sala: ocho retardos que se mezclan entre sí, a la mitad de la frecuencia */
+static const uint16_t LARGO[N_LINEAS] = {1031, 1187, 1361, 1523, 1709, 1907, 2141, 2389}, DIF[2] = {223, 547};
+#define SALA_N 13248u
+static float sala_m[SALA_N] PLAT_POOL, dif_m[770] PLAT_POOL;
+static struct { uint32_t i[N_LINEAS], d[2]; float lp[N_LINEAS], g[N_LINEAS], ent, sl, sr, pl, pr; uint8_t media, tam, hel; } sala;
+static uint32_t eco_i, cho_i;
+static float cho_f, eco_largo, eco_lp_l, eco_lp_r, eco_rep, k_drive, k_chorus, gan, comp = 1.0f;
+static struct { float l, r; uint32_t n; } mant;     /* CRUSH: la última muestra que se sostiene */
 static uint32_t azar = 0x1234567u;
 static float seno_t[513];
 
+/* secuenciador */
+static float hasta_tic;
+static uint32_t tic_n;
+static uint8_t sub, suena[N_PISTAS];
+static volatile uint8_t saltar[N_PISTAS];
+
+/* teclas apretadas, para el arpegiador */
+static struct { uint8_t n, pista, sueltas, nota[8], baja[8]; uint32_t cuenta, reloj; } mano;
+
 /* cola de eventos: escribe la pantalla, lee el audio */
-typedef struct { uint8_t que, a, b; } evento_t;
+typedef struct { uint8_t que, p, a, b; } evento_t;
 enum { EV_ON, EV_OFF, EV_GOLPE, EV_PLAY, EV_STOP };
 static evento_t cola[64];
 static volatile uint32_t cola_w, cola_r;
 static volatile uint8_t callar;
 
-static void encolar(uint8_t que, int a, int b)
+static void encolar(uint8_t que, int p, int a, int b)
 {
     if (cola_w - cola_r >= 64u)
         return;
-    cola[cola_w & 63u] = (evento_t){que, (uint8_t)a, (uint8_t)b};
+    cola[cola_w & 63u] = (evento_t){que, (uint8_t)p, (uint8_t)a, (uint8_t)b};
     __asm__ volatile("" ::: "memory");  /* el evento entero antes que el índice */
     cola_w++;
 }
-void nota_on(int nota, int vel) { encolar(EV_ON, nota, vel); }
-void nota_off(int nota) { encolar(EV_OFF, nota, 0); }
-void tocar_golpe(int pista) { encolar(EV_GOLPE, pista, 0); }
-void pedir_play(int on) { encolar(on ? EV_PLAY : EV_STOP, 0, 0); }
+void nota_on(int p, int nota, int vel) { encolar(EV_ON, p, nota, vel); }
+void nota_off(int p, int nota) { encolar(EV_OFF, p, nota, 0); }
+void tocar_golpe(int p, int vel) { encolar(EV_GOLPE, p, 0, vel); }
+void pedir_play(int on) { encolar(on ? EV_PLAY : EV_STOP, 0, 0, 0); }
 void motor_silencio(void) { callar = 1; }
 
-static inline float ruido(void)
-{
-    azar ^= azar << 13; azar ^= azar >> 17; azar ^= azar << 5;
-    return (float)(int32_t)azar * 4.6566e-10f;
-}
+/* ------------------------------------------------------------ cuentas --- */
+static inline uint32_t dado(void) { azar ^= azar << 13; azar ^= azar >> 17; azar ^= azar << 5; return azar; }
+static inline float ruido(void) { return (float)(int32_t)dado() * 4.6566e-10f; }
 static inline float seno(float f)       /* f 0..1 */
 {
     float x = f * 512.0f;
     int32_t i = (int32_t)x;
     return seno_t[i] + (seno_t[i + 1] - seno_t[i]) * (x - (float)i);
 }
+static inline float vuelta(float f) { return f - (float)(int32_t)f; }   /* f >= 0 */
 /* suaviza los saltos de la sierra y la cuadrada, para que los agudos no chillen (polyBLEP) */
 static inline float blep(float f, float inc)
 {
@@ -93,166 +150,533 @@ static inline float blep(float f, float inc)
     if (f > 1.0f - inc) { f = (f - 1.0f) / inc; return f * f + f + f + 1.0f; }
     return 0.0f;
 }
-static inline float onda(int o, float f, float inc)
+static inline float sierra(float f, float inc) { return 2.0f * f - 1.0f - blep(f, inc); }
+static inline float pulso(float f, float inc, float w)
 {
-    float g;
-    switch (o) {
-    case SIERRA: return 2.0f * f - 1.0f - blep(f, inc);
-    case CUADRADA:
-        g = f + .5f; if (g >= 1.0f) g -= 1.0f;
-        return (f < .5f ? 1.0f : -1.0f) + blep(f, inc) - blep(g, inc);
-    case TRIANGULO: return 4.0f * fm_fabsf(f - .5f) - 1.0f;
-    default: return seno(f);
-    }
+    float g = f + 1.0f - w; if (g >= 1.0f) g -= 1.0f;
+    return (f < w ? 1.0f : -1.0f) + blep(f, inc) - blep(g, inc);
 }
-static inline float hz_de(float nota) { return 440.0f * fm_exp2f((nota - 69.0f) / 12.0f); }
-static inline float corte_hz(float v) { return 60.0f * fm_exp2f(v * .0838f); }   /* 0..100 → 60 Hz .. 20 kHz */
-static inline float caida(float seg) { return fm_expf(-6.9f / (seg * FREC)); }       /* llega a -60 dB en «seg» */
+static inline float inc_de(float nota) { return fm_minf(440.0f / FREC * fm_exp2f((nota - 69.0f) / 12.0f), .45f); }
+static inline float corte_hz(float v) { return 60.0f * fm_exp2f(v * .0838f); }     /* 0..100 → 60 Hz .. 20 kHz */
+static inline float caida(float seg) { return fm_expf(-6.9f / (seg * FREC)); }     /* llega a -60 dB en «seg» */
+static inline float seg_atq(float v) { return .001f * fm_exp2f(v * .1155f); }      /* 1 ms .. 3 s */
+static inline float seg_cae(float v) { return .005f * fm_exp2f(v * .1023f); }      /* 5 ms .. 6 s */
+static inline float largo_gate(float v) { return .1f * fm_exp2f(v * .0533f); }     /* 0,1 .. 4 pasos */
+static inline float uno(uint8_t v) { return (float)v * .01f; }
 
-static void tocar(int nota, int vel, int bus, int32_t dura)
+/* ------------------------------------------------------------- escalas --- */
+static const uint16_t ESCALA[N_ESCALAS] = {0xFFF, 0xAB5, 0x5AD, 0x4A9, 0x4E9, 0x6AD, 0x1A3};   /* un bit por semitono */
+static int nota_ok(int n) { return ESCALA[tema.escala] >> ((n - tema.raiz + 120) % 12) & 1; }
+int en_escala(int n) { int k = 0; while (!nota_ok(n) && k++ < 12) n--; return n; }
+
+static int acorde(int tipo, int raiz, int *sal)
 {
-    const sonido_t *s = &SONIDOS[tema.sonido[bus]];
-    int i, v = 0;
-    uint32_t mejor = 0;
-    for (i = 0; i < N_VOCES; i++) {     /* una libre; si no hay, la que se está soltando; si no, la más vieja */
-        uint32_t p = !voz[i].viva ? 0xFFFFFFFFu : (reloj_voz - voz[i].edad) + (voz[i].etapa == 2 ? 0x40000000u : 0u);
+    static const uint8_t A[N_ACORDES][4] = {{0, 0, 0, 0}, {0, 4, 7, 0}, {0, 3, 7, 0}, {0, 4, 7, 10}, {0, 5, 7, 0}, {0, 12, 0, 0}, {0, 0, 0, 0}};
+    static const uint8_t CUANTAS[N_ACORDES] = {1, 3, 3, 4, 3, 2, 3};
+    int i, n = CUANTAS[tipo];
+    if (tipo == AC_KEY) {               /* tríada con las notas de la escala: cada tecla da el acorde que le toca */
+        const uint16_t e = tema.escala ? ESCALA[tema.escala] : ESCALA[1];
+        int p = raiz, salto = 0;
+        sal[0] = raiz;
+        for (i = 1; i < 3;) { p++; if (e >> ((p - tema.raiz + 120) % 12) & 1 && ++salto == 2) { sal[i++] = p; salto = 0; } if (p > raiz + 24) break; }
+        return i;
+    }
+    for (i = 0; i < n; i++) sal[i] = raiz + A[tipo][i];
+    return n;
+}
+
+/* --------------------------------------------------------------- tocar --- */
+static void tocar(int t, int nota, float vel, int tecla, int32_t dura)
+{
+    uint32_t i, mejor = 0, v = 0;
+    const notas_t *q = &tema.nt[t];
+    if (nota < 0 || nota > 127) return;
+    for (i = 0; i < limite; i++) {      /* una libre; si no, la que se está soltando; si no, una de la secuencia; al final, la tecla más vieja */
+        uint32_t p = !voz[i].viva ? 0xFFFFFFFFu : (reloj_voz - voz[i].edad) + (voz[i].etapa == 2 ? 0x40000000u : voz[i].tecla < 0 ? 0x20000000u : 0u);
         if (p > mejor) { mejor = p; v = i; }
     }
     voz_t *z = &voz[v];
-    if (!z->viva) { z->env = 0; z->f1 = 0; z->f2 = .37f; }   /* robada: sigue desde donde estaba, sin clic */
-    z->viva = 1; z->etapa = 0; z->bus = (uint8_t)bus; z->snd = tema.sonido[bus];
-    z->nota = (int16_t)nota; z->edad = reloj_voz++; z->queda = dura; z->vel = (float)vel / 127.0f;
-    z->inc1 = fm_minf(hz_de((float)(nota + 12 * s->oct)) / FREC, .45f) * .998f;
-    z->inc2 = z->inc1 * 1.004f;         /* dos ondas apenas desafinadas, una para cada lado: más gordo */
+    if (!z->viva) {                     /* robada: sigue desde donde estaba, sin clic */
+        z->env = 0; z->ic1 = z->ic2 = z->b1 = z->b2 = z->c1 = z->c2 = 0;
+        for (i = 0; i < 5; i++) z->f[i] = (float)i * .37f - (float)(int)((float)i * .37f);
+        if (q->sonido < N_SONIDOS && (SONIDOS[q->sonido].onda == FM || SONIDOS[q->sonido].onda == CAMPANA)) for (i = 0; i < 5; i++) z->f[i] = 0;
+    }
+    z->viva = 1; z->etapa = 0; z->pista = (uint8_t)t; z->snd = q->sonido;
+    z->nota = (int16_t)nota; z->tecla = (int16_t)tecla; z->edad = reloj_voz++; z->queda = dura; z->vel = vel; z->fe = 1.0f;
+    z->tono = q->glide && ultimo_tono[t] > 0 ? ultimo_tono[t] : (float)nota;
+    ultimo_tono[t] = (float)nota;
 }
-void nota_on_audio(int nota, int vel) { tocar(nota, vel, VIVO, -1); }
-void nota_off_audio(int nota)
+static void tocar_acorde(int t, int nota, float vel, int tecla, int32_t dura)
 {
-    int i;
-    for (i = 0; i < N_VOCES; i++)
-        if (voz[i].viva && voz[i].bus == VIVO && voz[i].nota == nota && voz[i].etapa != 2)
-            voz[i].etapa = 2;
-}
-
-static void golpear(int p)
-{
-    if (p == P_KICK) { bombo.fase = 0; bombo.hz = 140; bombo.env = .9f; }
-    else if (p == P_SNARE) { caja.env = .42f; caja.cuerpo = .34f; caja.fase = 0; }
-    else if (p == P_HAT) hat.env = .20f;
+    int s[4], i, n = acorde(tema.nt[t].acorde, nota, s);
+    for (i = 0; i < n; i++) tocar(t, s[i], i ? vel * .85f : vel, tecla, dura);
 }
 
-static float largo_paso(void) { return FREC * 15.0f / (float)tema.bpm; }
-
-static void tocar_paso(int p)
+void golpe_audio(int p, int vel)
 {
-    int i;
-    for (i = 0; i < 3; i++)
-        if (tema.golpe[i][p])
-            golpear(i);
-    if (tema.nota[p] >= 0)
-        tocar(tema.nota[p], 100, SEC, (int32_t)(largo_paso() * SONIDOS[tema.sonido[SEC]].pasos));
+    tambor_t *d = &tam[p];
+    const golpe_t *g = &tema.gp[p];
+    const pieza_t *z = &PIEZAS[p][g->kit];
+    float tono = fm_exp2f(((float)g->tono - 50.0f) / 50.0f), largo = fm_exp2f(((float)g->largo - 50.0f) / 25.0f);
+    d->p = g->kit; d->vel = (float)vel / 127.0f; d->t = 0; d->fase = 0;
+    d->hz = z->f0 * tono; d->sube = z->f1 * tono;
+    d->baja = fm_expf(-1.0f / (z->baja * FREC));
+    d->kt = caida(z->dt * largo); d->kr = caida(z->dr * largo);
+    d->env = z->at; d->envr = z->ar;
+    if (p == P_HAT) tam[P_OPEN].env *= .05f, tam[P_OPEN].envr *= .05f;   /* el cerrado corta al abierto */
+    if (p == P_KICK) { duck = 1.0f; estado.bombos++; }
+}
+
+static float largo_paso(void) { return FREC * 15.0f / (float)(tema.bpm < BPM_MIN ? BPM_MIN : tema.bpm); }
+static const float FUERZA[4] = {0, .45f, .74f, 1.0f};
+
+static void disparar(int t, int p)
+{
+    const patron_t *q = &tema.pat[tema.patron];
+    uint8_t a = q->a[t][p];
+    if (t < N_GOLPES) golpe_audio(t, (int)(FUERZA[PASO_VEL(a)] * 127.0f));
+    else {
+        float l = largo_paso() * largo_gate((float)tema.nt[t - P_N1].gate);
+        if (PASO_REP(a)) l = fm_minf(l, largo_paso() / (float)(PASO_REP(a) + 1u) * .8f);
+        tocar_acorde(t - P_N1, q->n[t - P_N1][p], FUERZA[PASO_VEL(a)] * .9f, -1, (int32_t)l + 1);
+    }
+}
+
+static void avanzar(void)
+{
+    int t, p = (estado.paso + 1) % PASOS;
+    if (p == 0 && estado.golpes) {      /* empieza otro compás: ¿cambia el patrón? */
+        if (estado.en_cola < N_PATRONES) tema.patron = estado.en_cola;
+        else if (tema.cadena) {
+            int k = tema.patron;
+            do k = (k + 1) % N_PATRONES; while (!(tema.cadena >> k & 1));
+            tema.patron = (uint8_t)k;
+        }
+        estado.en_cola = 255;
+    }
     estado.paso = (uint8_t)p;
-    if (p % 4 == 0)
-        estado.golpes++;
+    if (p % 4 == 0) estado.golpes++;
+    for (t = 0; t < N_PISTAS; t++) {
+        static const uint8_t PROB[4] = {100, 75, 50, 25};
+        uint8_t a = tema.pat[tema.patron].a[t][p];
+        suena[t] = PASO_VEL(a) && !(tema.mudas >> t & 1) && (PASO_PROB(a) == 0 || dado() % 100u < PROB[PASO_PROB(a)]);
+        if (saltar[t]) { saltar[t] = 0; suena[t] = 0; }
+        if (suena[t]) disparar(t, p);
+    }
 }
 
-int paso_mas_cercano(void)
+int paso_para_grabar(int t)
 {
     int p = estado.paso;
-    return hasta_paso < largo_paso() * .5f ? (p + 1) % PASOS : p;
+    if (sub && sub <= TICS / 2) return p;   /* recién pasado: ese paso ya sonó, se escribe ahí (sub es el tic que viene) */
+    saltar[t] = 1;
+    return (p + 1) % PASOS;
+}
+
+/* arpegiador: las teclas apretadas (con su acorde), ordenadas, en una o más octavas */
+static const uint8_t ARP_TICS[5] = {24, 16, 12, 8, 6};
+static void arpegiar(void)
+{
+    int lista[40], n = 0, i, j, o, t = mano.pista, s[4], k, idx;
+    const notas_t *q = &tema.nt[t];
+    for (i = 0; i < mano.n; i++) {
+        k = acorde(q->acorde, mano.nota[i], s);
+        for (j = 0; j < k && n < 12; j++) {
+            int x = s[j], d = n;
+            for (o = 0; o < n; o++) if (lista[o] == x) d = -1;
+            if (d < 0) continue;
+            while (d > 0 && lista[d - 1] > x) { lista[d] = lista[d - 1]; d--; }
+            lista[d] = x; n++;
+        }
+    }
+    if (!n) return;
+    k = n;
+    for (o = 1; o <= q->arp_oct; o++) for (i = 0; i < k; i++) lista[n++] = lista[i] + 12 * o;
+    idx = (int)(mano.cuenta++);
+    if (q->arp == ARP_UP) idx %= n;
+    else if (q->arp == ARP_DOWN) idx = n - 1 - idx % n;
+    else if (q->arp == ARP_UPDN) { int c = n > 1 ? 2 * n - 2 : 1; idx %= c; if (idx >= n) idx = c - idx; }
+    else idx = (int)(dado() % (uint32_t)n);
+    tocar(t, lista[idx], .85f, -1, (int32_t)(largo_paso() * (float)ARP_TICS[q->arp_vel] / (float)TICS * fm_minf(largo_gate((float)q->gate), 1.5f)) + 1);
+    if (grabando && estado.sonando && sub == 0) {
+        tema.pat[tema.patron].n[t][estado.paso] = (uint8_t)lista[idx];
+        tema.pat[tema.patron].a[t][estado.paso] = 3;
+    }
+}
+
+static void tic(void)
+{
+    int t;
+    if (estado.sonando) {
+        if (sub == 0) avanzar();
+        else for (t = 0; t < N_PISTAS; t++) {
+            uint32_t r = PASO_REP(tema.pat[tema.patron].a[t][estado.paso]) + 1u;
+            if (suena[t] && r > 1u && sub % (TICS / r) == 0) disparar(t, estado.paso);
+        }
+    }
+    if (mano.n && tic_n % ARP_TICS[tema.nt[mano.pista].arp_vel] == 0) arpegiar();
+    tic_n++;
+    sub = (uint8_t)((sub + 1u) % TICS);
+}
+static float largo_tic(void)            /* swing: los pasos pares duran más y los impares menos */
+{
+    float s = estado.sonando ? uno(tema.swing) * .5f : 0.0f;
+    return largo_paso() * (estado.paso & 1 ? 1.0f - s : 1.0f + s) / (float)TICS;
+}
+
+void nota_on_audio(int t, int nota, int vel)
+{
+    uint32_t i;
+    if (!tema.nt[t].arp) { tocar_acorde(t, nota, (float)vel / 127.0f, nota, -1); return; }
+    if (mano.pista != t || (mano.n && mano.sueltas == mano.n)) mano.n = mano.sueltas = 0;   /* HOLD: un acorde nuevo reemplaza al viejo */
+    for (i = 0; i < mano.n; i++) if (mano.nota[i] == nota) { if (!mano.baja[i]) { mano.baja[i] = 1; mano.sueltas--; } return; }
+    if (mano.n >= 8) return;
+    if (!mano.n) { mano.cuenta = 0; if (!estado.sonando) { tic_n = 0; hasta_tic = 0; sub = 0; } }
+    mano.pista = (uint8_t)t; mano.nota[mano.n] = (uint8_t)nota; mano.baja[mano.n++] = 1;
+}
+void nota_off_audio(int t, int nota)
+{
+    uint32_t i;
+    for (i = 0; i < N_VOCES; i++)
+        if (voz[i].viva && voz[i].pista == t && voz[i].tecla == nota && voz[i].etapa != 2) voz[i].etapa = 2;
+    for (i = 0; i < mano.n; i++)
+        if (mano.nota[i] == nota && mano.baja[i]) {
+            if (tema.hold) { mano.baja[i] = 0; mano.sueltas++; }
+            else { for (mano.n--; i < mano.n; i++) { mano.nota[i] = mano.nota[i + 1]; mano.baja[i] = mano.baja[i + 1]; } }
+            return;
+        }
 }
 
 static void eventos(void)
 {
+    uint32_t i;
     while (cola_r != cola_w) {
         evento_t e = cola[cola_r & 63u];
         cola_r++;
-        if (e.que == EV_ON) nota_on_audio(e.a, e.b);
-        else if (e.que == EV_OFF) nota_off_audio(e.a);
-        else if (e.que == EV_GOLPE) golpear(e.a);
-        else if (e.que == EV_PLAY) { estado.golpes = 0; estado.paso = PASOS - 1; hasta_paso = 0; estado.sonando = 1; }
-        else estado.sonando = 0;
+        if (e.que == EV_ON) nota_on_audio(e.p, e.a, e.b);
+        else if (e.que == EV_OFF) nota_off_audio(e.p, e.a);
+        else if (e.que == EV_GOLPE) golpe_audio(e.p, e.b);
+        else if (e.que == EV_PLAY) {
+            estado.golpes = 0; estado.paso = PASOS - 1; sub = 0; tic_n = 0; hasta_tic = 0; estado.sonando = 1;
+            for (i = 0; i < N_PISTAS; i++) saltar[i] = 0;
+        } else {
+            estado.sonando = 0;
+            if (estado.en_cola < N_PATRONES) { tema.patron = estado.en_cola; estado.en_cola = 255; }
+        }
     }
+    if (mano.n && (!tema.nt[mano.pista].arp || (!tema.hold && mano.sueltas))) {   /* se apagó ARP o HOLD */
+        uint32_t k = 0;
+        for (i = 0; i < mano.n; i++) if (mano.baja[i] && tema.nt[mano.pista].arp) { mano.nota[k] = mano.nota[i]; mano.baja[k++] = 1; }
+        mano.n = (uint8_t)k; mano.sueltas = 0;
+    }
+    estado.arpeando = mano.n != 0;
+}
+
+/* ---------------------------------------------------------- una voz --- */
+static void voz_onda(voz_t *z, const sonido_t *s, float *x, uint32_t n, float nota, float det, float idx)
+{
+    uint32_t i, k;
+    float inc = inc_de(nota), a, b, *f = z->f;
+    switch (s->onda) {
+    case SIERRA: case CUADRADA: case TRIANGULO: case SENO:
+        a = inc * (1.0f - .0067f * det); b = inc * (1.0f + .0067f * det);   /* dos ondas, una para cada lado: más gordo */
+        for (i = 0; i < n; i++) {
+            if (s->onda == SIERRA) x[i] = sierra(f[0], a) + sierra(f[1], b);
+            else if (s->onda == CUADRADA) x[i] = pulso(f[0], a, .5f) + pulso(f[1], b, .5f);
+            else if (s->onda == TRIANGULO) x[i] = 4.0f * (fm_fabsf(f[0] - .5f) + fm_fabsf(f[1] - .5f)) - 2.0f;
+            else x[i] = seno(f[0]) + seno(f[1]);
+            f[0] += a; if (f[0] >= 1.0f) f[0] -= 1.0f;
+            f[1] += b; if (f[1] >= 1.0f) f[1] -= 1.0f;
+        }
+        break;
+    case SUPER:                         /* cinco sierras desafinadas */
+        for (i = 0; i < n; i++) x[i] = 0;
+        for (k = 0; k < 5; k++) {
+            static const float D[5] = {-.018f, -.008f, 0, .008f, .018f};
+            float q = f[k];
+            a = inc * (1.0f + D[k] * det * 1.2f);
+            for (i = 0; i < n; i++) { x[i] += sierra(q, a); q += a; if (q >= 1.0f) q -= 1.0f; }
+            f[k] = q;
+        }
+        break;
+    case FM:                            /* una senoidal que mueve a otra; el brillo se apaga con la nota */
+        a = inc * (1.0f + .004f * det); b = inc * s->razon;
+        for (i = 0; i < n; i++) {
+            float m = seno(f[1]) * idx * .16f;
+            x[i] = seno(vuelta(f[0] + m + 4.0f)) * 1.4f;
+            f[0] += a; if (f[0] >= 1.0f) f[0] -= 1.0f;
+            f[1] += b; if (f[1] >= 1.0f) f[1] -= 1.0f;
+        }
+        break;
+    case CAMPANA: case ORGANO: {        /* suma de senos: la campana con parciales que no son múltiplos exactos */
+        static const float RC[5] = {1, 2.76f, 5.4f, 8.93f, 0}, AC[5] = {.5f, .32f, .22f, .14f, 0};
+        static const float RO[5] = {1, 2, 3, 4, 6}, AO[5] = {.65f, .39f, .21f, .13f, .08f};
+        const float *r = s->onda == CAMPANA ? RC : RO, *m = s->onda == CAMPANA ? AC : AO;
+        float brillo = 1.0f;
+        for (i = 0; i < n; i++) x[i] = 0;
+        for (k = 0; k < 5; k++) {
+            float q = f[k], g = m[k] * 1.6f * brillo;
+            a = inc * r[k];
+            if (s->onda == CAMPANA) brillo *= .35f + .65f * z->env;   /* los agudos se apagan antes */
+            if (a <= 0 || a > .45f) continue;
+            for (i = 0; i < n; i++) { x[i] += seno(q) * g; q += a; if (q >= 1.0f) q -= 1.0f; }
+            f[k] = q;
+        }
+        break; }
+    case RUIDO: {                       /* soplido afinado: ruido por un filtro muy angosto */
+        float g = fm_tanf(FM_PI * fm_minf(inc, .3f)), q = .055f, a1 = 1.0f / (1.0f + g * (g + q)), a2 = g * a1;
+        for (i = 0; i < n; i++) {
+            float v3 = ruido() - z->b2, v1 = a1 * z->b1 + a2 * v3, v2 = z->b2 + g * v1;
+            z->b1 = 2.0f * v1 - z->b1; z->b2 = 2.0f * v2 - z->b2;
+            x[i] = v1 * .42f;
+        }
+        break; }
+    case PULSO:                         /* chip: un pulso que se angosta y se ensancha */
+        b = .30f + .16f * seno(f[1]);
+        for (i = 0; i < n; i++) { x[i] = pulso(f[0], inc, b) * 1.5f; f[0] += inc; if (f[0] >= 1.0f) f[0] -= 1.0f; }
+        f[1] = vuelta(f[1] + .9f * (float)n / FREC);
+        break;
+    default: {                          /* VOZ: dos sierras por dos formantes, entre la «a» y la «o» */
+        float mueve = .5f + .5f * seno(f[2]), g1 = fm_tanf(FM_PI * (480.0f + 260.0f * mueve) / FREC), g2 = fm_tanf(FM_PI * (880.0f + 320.0f * mueve) / FREC);
+        float a1 = 1.0f / (1.0f + g1 * (g1 + .16f)), a2 = g1 * a1, c1 = 1.0f / (1.0f + g2 * (g2 + .14f)), c2 = g2 * c1;
+        a = inc * (1.0f - .0067f * det); b = inc * (1.0f + .0067f * det);
+        for (i = 0; i < n; i++) {
+            float e = sierra(f[0], a) + sierra(f[1], b), v3 = e - z->b2, v1 = a1 * z->b1 + a2 * v3, v2 = z->b2 + g1 * v1, w1;
+            z->b1 = 2.0f * v1 - z->b1; z->b2 = 2.0f * v2 - z->b2;
+            v3 = e - z->c2; w1 = c1 * z->c1 + c2 * v3; v2 = z->c2 + g2 * w1;
+            z->c1 = 2.0f * w1 - z->c1; z->c2 = 2.0f * v2 - z->c2;
+            x[i] = v1 * .22f + w1 * .13f + e * .05f;
+            f[0] += a; if (f[0] >= 1.0f) f[0] -= 1.0f;
+            f[1] += b; if (f[1] >= 1.0f) f[1] -= 1.0f;
+        }
+        f[2] = vuelta(f[2] + .31f * (float)n / FREC);
+        break; }
+    }
+}
+
+static void tocar_voz(voz_t *z, float *d, uint32_t n)
+{
+    const notas_t *q = &tema.nt[z->pista];
+    const sonido_t *s = &SONIDOS[z->snd];
+    float x[TROZO], lfo = estado.lfo[z->pista] * uno(q->lfo_amt), nota, fc, k, g0, g1, sos = uno(q->sos), sube, kc, ks, amp = s->nivel * z->vel, res = uno(q->res);
+    uint32_t i;
+    if (z->queda >= 0 && (z->queda -= (int32_t)n) <= 0) { z->queda = -1; z->etapa = 2; }
+    /* tono: glide y vibrato */
+    if (q->glide) z->tono += ((float)z->nota - z->tono) * (1.0f - fm_expf(-(float)n / (FREC * (.005f + .25f * uno(q->glide) * uno(q->glide)))));
+    else z->tono = (float)z->nota;
+    nota = z->tono + (float)(12 * s->oct) + (q->lfo_dst == LFO_TONO ? lfo * lfo * lfo * 12.0f + lfo * .5f : 0.0f);
+    voz_onda(z, s, x, n, nota, uno(q->detune), s->indice * (.12f + .88f * z->env * z->env));
+    /* envolvente y filtro propios de cada nota */
+    sube = 1.0f / (seg_atq((float)q->atq) * FREC); kc = caida(seg_cae((float)q->cae)); ks = caida(seg_cae((float)q->suelta));
+    fc = (float)q->corte + (float)q->fenv * .75f * z->fe + (q->lfo_dst == LFO_FILTRO ? lfo * 45.0f : 0.0f) + (nota - 60.0f) * .25f;
+    z->fe *= fm_expf(-4.0f * (float)n / (seg_cae((float)q->cae) * FREC));
+    g1 = fm_tanf(FM_PI * fm_minf(corte_hz(fm_clampf(fc, 0, 100.0f)), 17000.0f) / FREC);
+    if (z->env <= 0) z->g = g1;
+    g0 = z->g; z->g = g1; g1 = (g1 - g0) / (float)n;
+    k = 2.0f - 1.88f * res; amp *= 1.0f - .35f * res;
+    for (i = 0; i < n; i++) {
+        float a1, v1, v2, v3;
+        if (z->etapa == 0) { z->env += sube; if (z->env >= 1.0f) { z->env = 1.0f; z->etapa = 1; } }
+        else if (z->etapa == 1) z->env = sos + (z->env - sos) * kc;
+        else z->env *= ks;
+        g0 += g1;
+        a1 = 1.0f / (1.0f + g0 * (g0 + k));
+        v3 = x[i] * z->env - z->ic2; v1 = a1 * (z->ic1 + g0 * v3); v2 = z->ic2 + g0 * v1;
+        z->ic1 = 2.0f * v1 - z->ic1; z->ic2 = 2.0f * v2 - z->ic2;
+        d[i] += v2 * amp;
+    }
+    if (z->etapa && z->env < .0005f) z->viva = 0;
+}
+
+/* -------------------------------------------------------------- mezcla --- */
+static void tambor(int p, float *d, uint32_t n)
+{
+    tambor_t *t = &tam[p];
+    const pieza_t *z = &PIEZAS[p][t->p];
+    float ka = 1.0f - fm_expf(-FM_TWO_PI * z->agudo / FREC), kg = 1.0f - fm_expf(-FM_TWO_PI * z->grave / FREC), norma = 1.0f / fm_tanhf(z->duro);
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        float y = 0, r;
+        if (t->env > .0004f) {
+            t->hz = t->sube + (t->hz - t->sube) * t->baja;
+            t->fase += t->hz / FREC; if (t->fase >= 1.0f) t->fase -= 1.0f;
+            y = fm_tanhf(seno(t->fase) * z->duro) * norma * t->env;
+            t->env *= t->kt;
+        }
+        if (t->envr > .0004f) {
+            float e = t->envr;
+            if (z->palmas && t->t < 1300u) e *= 1.0f - (float)(t->t % 430u) * .0021f;   /* palmas: tres golpecitos seguidos */
+            r = ruido();
+            t->l += (r - t->l) * ka; r = t->l;
+            t->h1 += (r - t->h1) * kg; r -= t->h1;
+            t->h2 += (r - t->h2) * kg; r -= t->h2;
+            y += r * e;
+            if (!z->palmas || t->t >= 860u) t->envr *= t->kr;
+        }
+        t->t++;
+        d[i] = y * t->vel;
+    }
+}
+
+static void preparar_sala(void)
+{
+    int i;
+    float seg = .35f * fm_exp2f(uno(tema.sala) * 4.6f);      /* de 0,35 a 8,5 s */
+    sala.tam = tema.sala; sala.hel = tema.helado;
+    for (i = 0; i < N_LINEAS; i++) sala.g[i] = tema.helado ? 1.0f : fm_expf(-6.9f * (float)LARGO[i] / (seg * FREC * .5f));
+}
+/* una muestra de la sala (cada dos del audio) */
+static void sala_paso(float x)
+{
+    uint32_t k, base = 0;
+    float o[N_LINEAS], s = 0;
+    x = tema.helado ? 0.0f : x + 1e-12f;
+    for (k = 0; k < 2; k++) {           /* dos difusores: el golpe entra ya desparramado */
+        float *m = &dif_m[k ? DIF[0] : 0], v = m[sala.d[k]], w = x + v * .62f;
+        m[sala.d[k]] = w; x = v - w * .62f;
+        if (++sala.d[k] >= DIF[k]) sala.d[k] = 0;
+    }
+    for (k = 0; k < N_LINEAS; k++) {
+        float v = sala_m[base + sala.i[k]];
+        if (!tema.helado) { sala.lp[k] += (v - sala.lp[k]) * .62f; v = sala.lp[k]; }
+        o[k] = v * sala.g[k]; s += o[k]; base += LARGO[k];
+    }
+    s *= 2.0f / (float)N_LINEAS;
+    for (base = 0, k = 0; k < N_LINEAS; k++) {
+        sala_m[base + sala.i[k]] = o[k] - s + (k & 1u ? -x : x);
+        if (++sala.i[k] >= LARGO[k]) sala.i[k] = 0;
+        base += LARGO[k];
+    }
+    sala.pl = sala.sl; sala.pr = sala.sr;
+    sala.sl = (o[0] - o[2] + o[4] - o[6]) * .5f; sala.sr = (o[1] - o[3] + o[5] - o[7]) * .5f;
 }
 
 /* un trozo de hasta 32 muestras */
 static void trozo(int32_t *lr, uint32_t n, float ganancia)
 {
-    float bus[N_BUSES][TROZO], bat[TROZO];
-    uint32_t i, vivas = 0;
-    int b, v;
-    for (b = 0; b < N_BUSES; b++)
-        for (i = 0; i < n; i++) bus[b][i] = 0;
-    for (v = 0; v < N_VOCES; v++) {
-        voz_t *z = &voz[v];
-        const sonido_t *s = &SONIDOS[z->snd];
-        float sube, kc, ks, *d = bus[z->bus], amp = s->nivel * z->vel;
-        if (!z->viva) continue;
-        vivas++;
-        if (z->queda >= 0 && (z->queda -= (int32_t)n) <= 0) { z->queda = -1; z->etapa = 2; }
-        sube = 1.0f / (s->at * FREC); kc = caida(s->cae * 2.0f); ks = caida(s->suelta);
-        for (i = 0; i < n; i++) {
-            if (z->etapa == 0) { z->env += sube; if (z->env >= 1.0f) { z->env = 1.0f; z->etapa = 1; } }
-            else if (z->etapa == 1) z->env = s->sos + (z->env - s->sos) * kc;
-            else z->env *= ks;
-            d[i] += (onda(s->onda, z->f1, z->inc1) + onda(s->onda, z->f2, z->inc2)) * z->env * amp;
-            z->f1 += z->inc1; if (z->f1 >= 1.0f) z->f1 -= 1.0f;
-            z->f2 += z->inc2; if (z->f2 >= 1.0f) z->f2 -= 1.0f;
+    static const float ECO_PASOS[5] = {1, 2, 3, 4, 6};
+    float nl[TROZO], nr[TROZO], bl[TROZO], br[TROZO], ee[TROZO], se[TROZO], d[TROZO], inv = 1.0f / (float)n, pico = 0;
+    uint32_t i, vivas = 0, v;
+    int t;
+    for (i = 0; i < n; i++) nl[i] = nr[i] = bl[i] = br[i] = ee[i] = se[i] = 0;
+    for (t = 0; t < N_PISTAS; t++) {
+        int es_nota = t >= P_N1, activa = 0;
+        float vol, pan, a, b, pa, pb, m = 0, env_e = 0, env_r;
+        for (i = 0; i < n; i++) d[i] = 0;
+        if (es_nota) {
+            const notas_t *q = &tema.nt[t - P_N1];
+            float f = lfo_f[t - P_N1] + .1f * fm_exp2f(uno(q->lfo_hz) * 6.9f) * (float)n / FREC, l;   /* 0,1 .. 12 Hz */
+            if (f >= 1.0f) { f -= 1.0f; lfo_az[t - P_N1] = ruido(); }
+            lfo_f[t - P_N1] = f;
+            l = q->lfo_forma == 0 ? seno(f) : q->lfo_forma == 1 ? 1.0f - 4.0f * fm_fabsf(f - .5f) : q->lfo_forma == 2 ? (f < .5f ? 1.0f : -1.0f) : lfo_az[t - P_N1];
+            estado.lfo[t - P_N1] = l;
+            for (v = 0; v < N_VOCES; v++)
+                if (voz[v].viva && voz[v].pista == t - P_N1) { tocar_voz(&voz[v], d, n); vivas++; activa = 1; }
+            l *= uno(q->lfo_amt);
+            vol = uno(q->vol) * 1.25f * (q->lfo_dst == LFO_VOL ? 1.0f - (.5f - .5f * l) * uno(q->lfo_amt) : 1.0f);
+            pan = uno(q->pan) + (q->lfo_dst == LFO_PAN ? l * .5f : 0.0f);
+            env_e = uno(q->eco) * .85f; env_r = uno(q->rev) * .8f;
+        } else {
+            const golpe_t *q = &tema.gp[t];
+            if (tam[t].env > .0004f || tam[t].envr > .0004f) { tambor(t, d, n); activa = 1; }
+            vol = uno(q->vol) * 1.25f; pan = uno(q->pan); env_r = uno(q->rev) * .8f;
         }
-        if (z->etapa && z->env < .0005f) z->viva = 0;
+        pan = fm_clampf(pan, 0, 1.0f);
+        a = vol * fm_minf(1.0f, 2.0f - 2.0f * pan); b = vol * fm_minf(1.0f, 2.0f * pan);
+        pa = gl[t]; pb = gr[t]; gl[t] = a; gr[t] = b;       /* de un valor al otro en el trozo: sin escalones */
+        if (!activa) { estado.nivel[t] = (uint8_t)(estado.nivel[t] * 7u / 8u); continue; }
+        a = (a - pa) * inv; b = (b - pb) * inv;
+        {
+            float *l = es_nota ? nl : bl, *r = es_nota ? nr : br;
+            for (i = 0; i < n; i++) {
+                float x = d[i], y = fm_fabsf(x), xm;
+                pa += a; pb += b;
+                l[i] += x * pa; r[i] += x * pb;
+                xm = x * (pa + pb) * .5f;
+                ee[i] += xm * env_e; se[i] += xm * env_r;
+                if (y > m) m = y;
+            }
+        }
+        v = (uint32_t)fm_minf(m * vol * 420.0f, 255.0f);
+        estado.nivel[t] = (uint8_t)(v > estado.nivel[t] ? v : (estado.nivel[t] * 15u + v) / 16u);
     }
     estado.voces = (uint8_t)vivas;
-    /* filtro pasa bajos de cada bus (variable de estado), con el corte deslizándose hasta la perilla */
-    for (b = 0; b < N_BUSES; b++) {
-        filtro_t *f = &fil[b];
-        float g, k = 2.0f - 1.88f * (float)tema.res / 100.0f, a1, a2, a3, comp = 1.0f - .35f * (float)tema.res / 100.0f;
-        f->g += ((float)tema.corte[b] - f->g) * .06f;
-        g = fm_tanf(FM_PI * fm_minf(corte_hz(f->g), 18000.0f) / FREC);
-        a1 = 1.0f / (1.0f + g * (g + k)); a2 = g * a1; a3 = g * a2;
+    /* DRIVE y CRUSH: solo las notas */
+    k_drive += (uno(tema.drive) - k_drive) * .08f;
+    if (k_drive > .004f) {
+        float g = 1.0f + k_drive * 14.0f, c = 1.0f / (1.0f + k_drive * 3.2f);
+        for (i = 0; i < n; i++) { nl[i] = fm_tanhf(nl[i] * g) * c; nr[i] = fm_tanhf(nr[i] * g) * c; }
+    }
+    if (tema.crush) {                   /* menos muestras y menos escalones: sonido de 8 bits */
+        float p = 4.0f + (1.0f - uno(tema.crush)) * 60.0f, q = 1.0f / p;
+        uint32_t cada = 1u + tema.crush / 7u;
         for (i = 0; i < n; i++) {
-            float v3 = bus[b][i] - f->ic2, v1 = a1 * f->ic1 + a2 * v3, v2 = f->ic2 + a2 * f->ic1 + a3 * v3;
-            f->ic1 = 2.0f * v1 - f->ic1; f->ic2 = 2.0f * v2 - f->ic2;
-            bus[b][i] = v2 * comp;
+            if (++mant.n >= cada) { mant.n = 0; mant.l = fm_floorf(nl[i] * p + .5f) * q; mant.r = fm_floorf(nr[i] * p + .5f) * q; }
+            nl[i] = mant.l; nr[i] = mant.r;
         }
     }
-    /* batería: bombo PUNCH (140 → 42 Hz), caja (ruido sin graves + un golpe de cuerpo) y hat cerrado */
+    /* CHORUS: dos copias que se atrasan y se adelantan despacito, una por lado */
+    k_chorus += (uno(tema.chorus) - k_chorus) * .08f;
     {
-        float kh = fm_expf(-1.0f / (.045f * FREC)), kb = caida(.32f), kc = caida(.17f), kq = caida(.11f), kt = caida(.055f);
+        float p1 = 800.0f + 260.0f * seno(cho_f), p2 = 930.0f - 260.0f * seno(cho_f), w1, w2, f1, f2;
+        cho_f = vuelta(cho_f + .7f * (float)n / FREC);
+        w1 = 260.0f * (seno(cho_f)) + 800.0f - p1; w2 = 930.0f - 260.0f * seno(cho_f) - p2; w1 *= inv; w2 *= inv;
         for (i = 0; i < n; i++) {
-            float r = ruido(), x, y;
-            bombo.hz = 42.0f + (bombo.hz - 42.0f) * kh;
-            bombo.fase += bombo.hz / FREC; if (bombo.fase >= 1.0f) bombo.fase -= 1.0f;
-            x = seno(bombo.fase) * bombo.env; bombo.env *= kb;
-            caja.lp1 += (r - caja.lp1) * .157f; y = r - caja.lp1;                 /* pasa altos ~1200 Hz */
-            caja.fase += 190.0f / FREC; if (caja.fase >= 1.0f) caja.fase -= 1.0f;
-            x += y * caja.env + seno(caja.fase) * caja.cuerpo; caja.env *= kc; caja.cuerpo *= kq;
-            hat.lp1 += (r - hat.lp1) * .63f; y = r - hat.lp1;                     /* dos pasa altos ~7 kHz */
-            hat.lp2 += (y - hat.lp2) * .63f; y -= hat.lp2;
-            x += y * hat.env * 2.2f; hat.env *= kt;
-            bat[i] = x;
+            uint32_t j1 = (uint32_t)p1, j2 = (uint32_t)p2;
+            cho[cho_i] = (nl[i] + nr[i]) * .5f;
+            f1 = p1 - (float)j1; f2 = p2 - (float)j2;
+            if (k_chorus > .004f) {
+                float a = cho[(cho_i - j1) & (CHO_MAX - 1u)], b = cho[(cho_i - j2) & (CHO_MAX - 1u)];
+                nl[i] += (a + (cho[(cho_i - j1 - 1u) & (CHO_MAX - 1u)] - a) * f1) * k_chorus * .9f;
+                nr[i] += (b + (cho[(cho_i - j2 - 1u) & (CHO_MAX - 1u)] - b) * f2) * k_chorus * .9f;
+            }
+            cho_i = (cho_i + 1u) & (CHO_MAX - 1u); p1 += w1; p2 += w2;
         }
     }
-    /* eco de lado a lado a 3/4 de negra, y la mezcla */
+    if (sala.tam != tema.sala || sala.hel != tema.helado) preparar_sala();
+    /* eco de lado a lado, sala, PUMP y la salida */
     {
-        float largo = fm_minf(FREC * 45.0f / (float)tema.bpm, (float)(ECO_MAX - 4u));
-        float env = (float)tema.eco / 100.0f * .8f, rep = (float)tema.repite / 100.0f * .88f;
+        float largo = largo_paso() * ECO_PASOS[tema.eco_t], rep = uno(tema.repite) * .88f;
+        float kd = fm_expf(-1.0f / (largo_paso() * .95f)), pump = uno(tema.pump) * .85f;
+        for (i = 0; i < 4u && largo > (float)(ECO_MAX - 4u); i++) largo *= .5f;
         for (i = 0; i < n; i++) {
-            float seco = bus[VIVO][i] + bus[SEC][i], pos, fr, dl, dr, l, r;
+            float pos, fr, dl, dr, l, r, duckg, en;
             uint32_t j, j2;
             eco_largo += (largo - eco_largo) * .0004f;
-            eco_env += (env - eco_env) * .002f; eco_rep += (rep - eco_rep) * .002f;
+            eco_rep += (rep - eco_rep) * .002f;
             pos = (float)eco_i - eco_largo; if (pos < 0) pos += (float)ECO_MAX;
             j = (uint32_t)pos; fr = pos - (float)j; if (j >= ECO_MAX) j -= ECO_MAX;
             j2 = j + 1u < ECO_MAX ? j + 1u : 0u;
             dl = ((float)eco_l[j] + ((float)eco_l[j2] - (float)eco_l[j]) * fr) / 16384.0f;
             dr = ((float)eco_r[j] + ((float)eco_r[j2] - (float)eco_r[j]) * fr) / 16384.0f;
             eco_lp_l += (dl - eco_lp_l) * .45f; eco_lp_r += (dr - eco_lp_r) * .45f;   /* cada vuelta, más oscura */
-            eco_l[eco_i] = (int16_t)(fm_clampf(seco * eco_env + eco_lp_r * eco_rep, -1.95f, 1.95f) * 16384.0f);
+            eco_l[eco_i] = (int16_t)(fm_clampf(ee[i] + eco_lp_r * eco_rep, -1.95f, 1.95f) * 16384.0f);
             eco_r[eco_i] = (int16_t)(fm_clampf(eco_lp_l * fm_maxf(eco_rep, .35f), -1.95f, 1.95f) * 16384.0f);
             if (++eco_i >= ECO_MAX) eco_i = 0;
-            gan += (ganancia - gan) * .004f;                                          /* MASTER sin saltos */
-            l = fm_tanhf((bat[i] + seco + dl * .9f) * .95f);                          /* satura suave, nunca recorta */
-            r = fm_tanhf((bat[i] + seco + dr * .9f) * .95f);
+            en = se[i] + (dl + dr) * .12f;
+            if (sala.media) { sala_paso((sala.ent + en) * .5f); l = (sala.pl + sala.sl) * .5f; r = (sala.pr + sala.sr) * .5f; }
+            else { sala.ent = en; l = sala.sl; r = sala.sr; }
+            sala.media ^= 1u;
+            duck *= kd;
+            duckg = 1.0f - pump * (duck > .25f ? (duck - .25f) * 1.333f : 0.0f);
+            nl[i] = bl[i] + (nl[i] + dl * .9f + l * .95f) * duckg;
+            nr[i] = br[i] + (nr[i] + dr * .9f + r * .95f) * duckg;
+            l = fm_fabsf(nl[i]); r = fm_fabsf(nr[i]);
+            if (l > pico) pico = l;
+            if (r > pico) pico = r;
+        }
+    }
+    /* un compresor suave: todo junto suena pegado y con lugar */
+    {
+        float quiere = pico > .55f ? .55f / pico : 1.0f, c0 = comp, c1;
+        quiere = 1.0f - (1.0f - quiere) * .65f;
+        comp += (quiere - comp) * (quiere < comp ? .30f : .004f);
+        c1 = (comp - c0) * inv;
+        for (i = 0; i < n; i++) {
+            float l, r;
+            c0 += c1;
+            gan += (ganancia - gan) * .004f;                                      /* MASTER sin saltos */
+            l = fm_tanhf(nl[i] * c0 * 1.05f); r = fm_tanhf(nr[i] * c0 * 1.05f);   /* satura suave, nunca recorta */
             lr[2u * i] = (int32_t)(l * gan * 8000000.0f);
             lr[2u * i + 1u] = (int32_t)(r * gan * 8000000.0f);
             if (!(i & 3u)) { osci[osci_i] = (int16_t)((l + r) * 16000.0f); osci_i++; }
@@ -260,61 +684,124 @@ static void trozo(int32_t *lr, uint32_t n, float ganancia)
     }
 }
 
+void motor_aligerar(void) { if (limite > 4u) limite--; voz[limite].etapa = 2; alivio = 0; }
+
 void motor_render(int32_t *lr, uint32_t n, float ganancia)
 {
+    uint32_t i;
     if (callar) {
-        int i;
         callar = 0;
         for (i = 0; i < N_VOCES; i++) voz[i].viva = 0;
-        bombo.env = caja.env = caja.cuerpo = hat.env = 0;
+        for (i = 0; i < N_GOLPES; i++) tam[i].env = tam[i].envr = 0;
+        mano.n = mano.sueltas = 0;
         estado.sonando = 0;
     }
+    if (limite < N_VOCES && (alivio += n) > 4u * (uint32_t)FREC) { alivio = 0; limite++; }
     eventos();
-    while (n) {                         /* los pasos caen en su muestra exacta: el trozo se corta ahí */
+    while (n) {                         /* los tics caen en su muestra exacta: el trozo se corta ahí */
         uint32_t m = n < TROZO ? n : TROZO;
-        if (estado.sonando) {
-            if (hasta_paso < 1.0f) { tocar_paso((estado.paso + 1) % PASOS); hasta_paso += largo_paso(); }
-            if ((float)m > hasta_paso) m = (uint32_t)hasta_paso;
-            hasta_paso -= (float)m;
+        if (estado.sonando || mano.n) {
+            if (hasta_tic < 1.0f) { tic(); hasta_tic += largo_tic(); }
+            if ((float)m > hasta_tic) m = (uint32_t)hasta_tic;
+            hasta_tic -= (float)m;
         }
         trozo(lr, m, ganancia);
         lr += 2u * m; n -= m;
     }
 }
 
-void poner_sonido(int bus, int s)
+/* ---------------------------------------------------------------- tema --- */
+void poner_sonido(int t, int s)
 {
-    tema.sonido[bus] = (uint8_t)s;
-    tema.corte[bus] = SONIDOS[s].corte;
+    notas_t *q = &tema.nt[t];
+    const sonido_t *p = &SONIDOS[s];
+    q->sonido = (uint8_t)s; q->corte = p->corte; q->res = p->res; q->atq = p->atq; q->cae = p->cae; q->sos = p->sos;
+    q->suelta = p->suelta; q->fenv = p->fenv; q->detune = p->detune; q->gate = p->gate; q->eco = p->eco; q->rev = p->rev;
 }
-
+void elegir_patron(int p)
+{
+    if (estado.sonando) estado.en_cola = (uint8_t)(p == tema.patron ? 255 : p);
+    else { tema.patron = (uint8_t)p; estado.en_cola = 255; }
+}
+void patron_azar(patron_t *p)
+{
+    static const uint8_t CHANCE[N_GOLPES][4] = {{95, 8, 30, 12}, {0, 6, 0, 8}, {0, 0, 0, 5}, {35, 60, 85, 60}, {0, 4, 45, 4}, {4, 6, 8, 14}};
+    int t, i, n = 5;
+    for (t = 0; t < N_GOLPES; t++)
+        for (i = 0; i < PASOS; i++) p->a[t][i] = dado() % 100u < CHANCE[t][i % 4] ? (uint8_t)(i % 4 && dado() % 3u ? 2 : 3) : 0;
+    p->a[dado() & 1u ? P_SNARE : P_CLAP][4] = 3; p->a[dado() & 1u ? P_SNARE : P_CLAP][12] = 3;
+    if (dado() & 1u) p->a[P_HAT][14] = 2 | 1u << 2;
+    for (t = 0; t < N_NOTAS; t++) {
+        int base = t == 1 ? 48 : 60, chance = t == 0 ? 38 : t == 1 ? 45 : 0;
+        for (i = 0; i < PASOS; i++) {
+            n += (int)(dado() % 7u) - 3; if (n < 0) n = 2; if (n > 14) n = 10;
+            p->n[t][i] = (uint8_t)en_escala(base + tema.raiz + n);
+            p->a[t][i] = (int)(dado() % 100u) < chance || (t == 1 && i == 0) ? (uint8_t)(dado() % 4u ? 3 : 2) : 0;
+            if (t == 2 && i % 8 == 0) p->a[t][i] = 2;
+        }
+    }
+}
+/* de un renglón como "3..2 ....": la fuerza de cada paso */
+static void renglon(patron_t *p, int t, const char *s)
+{
+    int i = 0;
+    for (; *s && i < PASOS; s++) if (*s != ' ') p->a[t][i++] = *s == '.' ? 0 : (uint8_t)(*s - '0');
+}
 void tema_de_fabrica(void)
 {
-    static const int8_t N[PASOS] = {60, -1, -1, 63, -1, -1, 67, -1, 65, -1, -1, 63, -1, -1, 70, -1};
-    int i;
-    tema.magia = 0x31464B46u;           /* "FKF1" */
-    poner_sonido(VIVO, LEAD); poner_sonido(SEC, BASS);
-    tema.res = 25; tema.eco = 25; tema.repite = 35; tema.bpm = 112; tema.octava = 0;
-    for (i = 0; i < PASOS; i++) {       /* el mismo patrón con el que arranca el synth web */
-        tema.golpe[P_KICK][i] = i % 4 == 0;
-        tema.golpe[P_SNARE][i] = i == 4 || i == 12;
-        tema.golpe[P_HAT][i] = i % 4 != 0;
-        tema.nota[i] = N[i];
-    }
+    static const uint8_t BAJO[PASOS] = {60, 60, 60, 63, 60, 60, 67, 60, 65, 60, 60, 63, 60, 60, 70, 60};
+    static const uint8_t MEL[PASOS] = {72, 72, 75, 72, 79, 72, 77, 75, 72, 72, 70, 72, 67, 72, 70, 72};
+    static const uint8_t ACO[4] = {60, 56, 63, 58};
+    int i, t, k;
+    uint8_t *b = (uint8_t *)&tema;
+    for (i = 0; i < (int)sizeof tema; i++) b[i] = 0;
+    tema.magia = 0x32464B46u;           /* "FKF2" */
+    tema.bpm = 112; tema.repite = 35; tema.eco_t = 2; tema.sala = 45; tema.chorus = 15; tema.pump = 20;
+    poner_sonido(0, 0); poner_sonido(1, 1); poner_sonido(2, 2);
+    for (t = 0; t < N_NOTAS; t++) { tema.nt[t].vol = 80; tema.nt[t].lfo_hz = 55; tema.nt[t].arp_vel = 2; }
+    tema.nt[0].pan = 50; tema.nt[1].pan = 50; tema.nt[2].pan = 50; tema.nt[2].acorde = AC_MIN; tema.nt[2].vol = 66;
+    for (t = 0; t < N_GOLPES; t++) tema.gp[t] = (golpe_t){0, 50, 50, 80, 50, (uint8_t)(t == P_KICK ? 0 : 10)};
+    tema.gp[P_HAT].pan = 60; tema.gp[P_OPEN].pan = 40; tema.gp[P_TOM].pan = 35; tema.gp[P_CLAP].rev = 30; tema.gp[P_HAT].vol = 70; tema.gp[P_OPEN].vol = 66;
+    for (k = 0; k < N_PATRONES; k++)
+        for (i = 0; i < PASOS; i++) { tema.pat[k].n[0][i] = MEL[i]; tema.pat[k].n[1][i] = BAJO[i]; tema.pat[k].n[2][i] = ACO[i / 4]; }
+    /* A: el mismo patrón con el que arranca el synth web */
+    renglon(&tema.pat[0], P_KICK, "3...3...3...3..."); renglon(&tema.pat[0], P_SNARE, "....3.......3..."); renglon(&tema.pat[0], P_HAT, ".231.231.231.231");
+    renglon(&tema.pat[0], P_N2, "3..3..3.3..3..3.");
+    /* B: entra el pad */
+    tema.pat[1] = tema.pat[0];
+    renglon(&tema.pat[1], P_CLAP, "....3.......3..2"); renglon(&tema.pat[1], P_SNARE, "......1........."); renglon(&tema.pat[1], P_OPEN, "..3...3...3...3."); renglon(&tema.pat[1], P_N3, "3.......3.......");
+    /* C: y la melodía */
+    tema.pat[2] = tema.pat[1];
+    renglon(&tema.pat[2], P_N1, "3.2.3.23..2.3.2.");
+    /* D: el remate, con repeticiones */
+    tema.pat[3] = tema.pat[1];
+    renglon(&tema.pat[3], P_KICK, "3...3...3.3.3.33"); renglon(&tema.pat[3], P_TOM, "..........2.3.3."); renglon(&tema.pat[3], P_SNARE, "....3.......3.3.");
+    tema.pat[3].a[P_SNARE][14] = 2 | 3u << 2; tema.pat[3].a[P_HAT][7] = 2 | 2u << 2;
 }
 int tema_valido(const tema_t *t)
 {
-    int i, b;
-    if (t->magia != 0x31464B46u || t->bpm < BPM_MIN || t->bpm > BPM_MAX || t->res > 100 || t->eco > 100 || t->repite > 100
-        || t->octava < -2 || t->octava > 2) return 0;
-    for (b = 0; b < N_BUSES; b++) if (t->sonido[b] >= N_SONIDOS || t->corte[b] > 100) return 0;
-    for (i = 0; i < PASOS; i++) if (t->nota[i] < -1) return 0;
+    int i, k;
+    if (t->magia != 0x32464B46u || t->bpm < BPM_MIN || t->bpm > BPM_MAX || t->swing > 100 || t->escala >= N_ESCALAS || t->raiz > 11
+        || t->patron >= N_PATRONES || t->drive > 100 || t->crush > 100 || t->chorus > 100 || t->pump > 100 || t->eco_t > 4 || t->repite > 100
+        || t->sala > 100 || t->helado > 1 || t->hold > 1 || t->octava < -2 || t->octava > 2) return 0;
+    for (i = 0; i < N_NOTAS; i++) {
+        const notas_t *q = &t->nt[i];
+        const uint8_t *b = (const uint8_t *)q;
+        for (k = 0; k < (int)sizeof *q; k++) if (b[k] > 100) return 0;
+        if (q->sonido >= N_SONIDOS || q->lfo_dst >= N_LFO_DST || q->lfo_forma > 3 || q->acorde >= N_ACORDES || q->arp >= N_ARP || q->arp_vel > 4 || q->arp_oct > 2) return 0;
+    }
+    for (i = 0; i < N_GOLPES; i++) {
+        const uint8_t *b = (const uint8_t *)&t->gp[i];
+        for (k = 0; k < (int)sizeof t->gp[i]; k++) if (b[k] > 100) return 0;
+        if (t->gp[i].kit >= N_KITS) return 0;
+    }
+    for (k = 0; k < N_PATRONES; k++) for (i = 0; i < N_NOTAS * PASOS; i++) if (t->pat[k].n[i / PASOS][i % PASOS] > 127) return 0;
     return 1;
 }
 void motor_inicio(void)
 {
     int i;
     for (i = 0; i <= 512; i++) seno_t[i] = fm_sinf((float)i * FM_TWO_PI / 512.0f);
-    for (i = 0; i < N_BUSES; i++) fil[i].g = (float)tema.corte[i];
-    eco_largo = FREC * 45.0f / (float)tema.bpm;
+    eco_largo = largo_paso() * 3.0f; estado.en_cola = 255; limite = N_VOCES;
+    preparar_sala();
 }

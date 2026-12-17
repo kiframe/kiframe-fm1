@@ -25,7 +25,7 @@ static void cv_blit(uint32_t x, uint32_t y)
 static uint64_t ms_x256;                 /* el reloj sale del audio: 256 muestras por bloque */
 static uint32_t teclas, botones, leds_b, leds_k, master = 3000;
 static int32_t enc[NE];
-static uint8_t flash[OBJ_NOBJ][512]; static int flash_n[OBJ_NOBJ];
+static uint8_t flash[OBJ_NOBJ][3840]; static int flash_n[OBJ_NOBJ];
 static uint32_t midi_cola[64], midi_w, midi_r, midi_sal;
 uint32_t plat_ms(void) { return (uint32_t)(ms_x256 * 256000u / 44100u); }
 uint32_t plat_buttons(void) { return botones; }
@@ -33,11 +33,12 @@ uint32_t plat_keys(void) { return teclas; }
 int32_t plat_enc(int r) { int32_t v = enc[r]; enc[r] = 0; return v; }
 uint32_t plat_master(void) { return master; }
 void plat_leds(uint32_t b, uint32_t k) { leds_b = b; leds_k = k; }
+uint32_t plat_cpu_pct(void) { return 0; }        /* en la Mac no se mide */
 void plat_glow(int on) { (void)on; }
 void plat_midi_out(uint32_t p) { (void)p; midi_sal++; }
 int plat_midi_in(uint32_t *p, int *q) { if (midi_r == midi_w) return 0; *p = midi_cola[midi_r++ & 63u]; if (q) *q = PORT_USB; return 1; }
 int plat_store_load(uint32_t o, void *d, uint32_t m) { if (!flash_n[o] || (uint32_t)flash_n[o] > m) return -1; memcpy(d, flash[o], (size_t)flash_n[o]); return flash_n[o]; }
-int plat_store_save(uint32_t o, const void *s, uint32_t n) { if (n > 512) return -1; memcpy(flash[o], s, n); flash_n[o] = (int)n; return 0; }
+int plat_store_save(uint32_t o, const void *s, uint32_t n) { if (n > 3840) return -1; memcpy(flash[o], s, n); flash_n[o] = (int)n; return 0; }
 
 static FILE *video; static uint32_t video_n;
 static FILE *wav; static uint32_t wav_n; static int32_t pico; static double audio_s; static const char *dir; static int fallos, linea;

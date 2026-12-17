@@ -10,7 +10,7 @@
 #define K_CORAL RGB(255, 75, 43)
 #define K_ROSA RGB(255, 143, 184)
 
-static const char LETRAS[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-#.!";
+static const char LETRAS[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-#.!%/:<>";
 static const uint8_t PUNTOS[][7] = {    /* una fila por byte, el bit 4 es la columna izquierda */
     {0,0,0,0,0,0,0}, {14,17,17,31,17,17,17}, {30,17,17,30,17,17,30}, {14,17,16,16,16,17,14}, {30,17,17,17,17,17,30},
     {31,16,16,30,16,16,31}, {31,16,16,30,16,16,16}, {14,17,16,23,17,17,15}, {17,17,17,31,17,17,17}, {14,4,4,4,4,4,14},
@@ -21,6 +21,7 @@ static const uint8_t PUNTOS[][7] = {    /* una fila por byte, el bit 4 es la col
     {14,17,19,21,25,17,14}, {4,12,4,4,4,4,14}, {14,17,1,2,4,8,31}, {31,2,4,2,1,17,14}, {2,6,10,18,31,2,2},
     {31,16,30,1,1,17,14}, {6,8,16,30,17,17,14}, {31,1,2,4,8,8,8}, {14,17,17,14,17,17,14}, {14,17,17,15,1,2,12},
     {0,4,4,31,4,4,0}, {0,0,0,31,0,0,0}, {10,10,31,10,31,10,10}, {0,0,0,0,0,12,12}, {4,4,4,4,4,0,4},
+    {25,26,2,4,8,11,19}, {1,1,2,4,8,16,16}, {0,4,4,0,4,4,0}, {2,4,8,16,8,4,2}, {8,4,2,1,2,4,8},
 };
 
 static void punto(int32_t x, int32_t y, int32_t d, uint16_t c)
@@ -52,16 +53,6 @@ static int32_t ancho(const char *s, int32_t paso)
     return n ? (n * 6 - 1) * paso : 0;
 }
 
-/* la inicial de cada pista (K S H N) en 4x5, para que entre en la fila */
-static void inicial(int32_t x, int32_t y, int32_t pista, uint16_t c)
-{
-    static const uint8_t I[4][5] = {{9, 10, 12, 10, 9}, {7, 8, 6, 1, 14}, {9, 9, 15, 9, 9}, {9, 13, 15, 11, 9}};
-    int32_t f, k;
-    for (f = 0; f < 5; f++)
-        for (k = 0; k < 4; k++)
-            if (I[pista][f] >> (3 - k) & 1) cv_rect(x + k * 2, y + f * 2, 2, 2, c);
-}
-
 /* los mismos cuadros que la mascota de kiframe.xyz (app.js): # cuerpo · o ojo · - ojo cerrado · n nariz */
 #define GATO_W 12
 #define GATO_H 10
@@ -78,6 +69,17 @@ static const char *const GATO_PESTANEA[GATO_H] = {
     ".#......#...", ".##....##...", ".########...", ".#-####-#...", ".###n####...",
     "..######....", ".########.#.", ".########.#.", ".########.#.", ".##.##.####."};
 
+/* y cuadros nuevos: canta cuando tocás, baila de lado a lado, saluda al guardar, duerme la cola congelada */
+static const char *const GATO_CANTA[GATO_H] = {
+    ".#......#...", ".##....##...", ".########...", ".#o####o#...", ".###bb###...",
+    "..##bb##....", ".########..#", ".########.#.", ".########.#.", ".##.##.###.."};
+static const char *const GATO_BAILA[GATO_H] = {
+    "..#......#..", "..##....##..", "..########..", "..#o####o#..", "..####n###..",
+    "...######...", ".########.#.", ".########.#.", ".########.#.", ".##.##.####."};
+static const char *const GATO_SALUDA[GATO_H] = {
+    ".#......#...", ".##....##.##", ".########.##", ".#-####-#.#.", ".###n######.",
+    "..######.#..", ".########...", ".########.#.", ".########.#.", ".##.##.####."};
+
 static void gato(const char *const *cuadro, int32_t x, int32_t y, int32_t e)
 {
     int32_t f, c;
@@ -86,9 +88,11 @@ static void gato(const char *const *cuadro, int32_t x, int32_t y, int32_t e)
             char p = cuadro[f][c];
             if (p != '.')
             {
-                cv_rect(x + c * e, y + f * e, e, e, p == 'n' ? K_ROSA : p == 'o' ? RGB(26, 26, 30) : K_BLANCO);
-                if (p == '-')           /* ojo cerrado: una rayita */
+                cv_rect(x + c * e, y + f * e, e, e, p == 'n' ? K_ROSA : p == 'b' ? K_CORAL : p == 'o' ? RGB(26, 26, 30) : K_BLANCO);
+                if (p == '-' && e > 2)  /* ojo cerrado: una rayita */
                     cv_rect(x + c * e - 1, y + f * e + e / 2, e + 2, e / 2, RGB(26, 26, 30));
+                else if (p == '-')
+                    cv_rect(x + c * e, y + f * e + 1, e, 1, RGB(26, 26, 30));
             }
         }
 }
