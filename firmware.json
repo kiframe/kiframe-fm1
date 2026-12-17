@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "kiframe",
+  "name": "Kiframe",
+  "author": "Kiframe",
+  "description": "The synth from kiframe.xyz as a firmware for the FM-1: four sounds, drums, a 16-step sequencer, filter and echo, and a cat that sleeps until you press PLAY.",
+  "tags": ["synth"],
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["usb-audio-in", "usb-audio-out", "screen-reader"]
+  }
+}

@@ -1,4 +1,4 @@
-# Datos para compilar con fm1-base (base/fm1-base/tools/build.py). Todavía no se compiló para el aparato.
+# Datos para compilar con fm1-base (base/fm1-base/tools/build.py).
 name = "KIFRAME"
 id_prefix = "FM-1_58"          # propio: libre entre los firmwares publicados que se revisaron el 2026-12-17
 usb_manufacturer = "Kiframe"

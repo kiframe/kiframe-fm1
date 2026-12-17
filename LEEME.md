@@ -1,7 +1,7 @@
 # Kiframe Synth para el M-VAVE FM-1
 
-El synth de kiframe.xyz reescrito en C para el FM-1. **Prototipo:** corre en un simulador en la Mac; todavía no se
-compiló para el aparato ni se instaló en ninguno.
+El synth de kiframe.xyz reescrito en C para el FM-1. **Prototipo:** corre en un simulador en la Mac y
+compila para el aparato, pero todavía no se instaló en ninguno.
 
 - `app/motor.c`: el sonido (8 voces, batería, secuenciador de 16 pasos, filtro y eco).
 - `app/app.c`, `app/dibujo.h`: controles y pantalla de 240x240.
@@ -26,7 +26,16 @@ compiló para el aparato ni se instaló en ninguno.
 | SEQ / HOME | Entra y sale del secuenciador |
 | OCT- OCT+ / SAVE | Octava / guarda |
 
-## Falta antes de instalarlo
+## Compilar el .fwsc
 
-1. Compilarlo con fm1-base (el compilador de JieLi, en Docker o Podman) y medir cuánto procesador usa.
-2. Saber qué chip de memoria trae el FM-1 (Puya o UC25HQ80) y hacer antes una copia completa de su memoria.
+Una sola vez: Podman (`brew install podman`, `podman machine init`) y `sh base/fm1-base/tools/setup_toolchain.sh --only
+jieli,ac79-sdk`. Después, con `podman machine start` hecho:
+
+    base/fm1-base/.venv/bin/python base/fm1-base/tools/build.py app      # app/build/kiframe.fwsc
+
+Las tipografías necesitan FriBidi (`brew install fribidi`, o una copia de `libfribidi` en `DYLD_FALLBACK_LIBRARY_PATH`).
+
+## Falta
+
+1. Probarlo en un FM-1 y medir cuánto procesador usa.
+2. Para publicarlo: licencia, web, repo y captura en `fm1.toml`.
